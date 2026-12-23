@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gym log</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gym log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<meta name="claude:search" content="A workout tracker for a weights day and a leg day. See what you lifted last time, adjust one weight per lift, and save the whole workout at the end. Has a rest timer with three lengths, and an animated form guide with bench angles for each lift. Blue and white, made for a phone.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f5;--card:#fff;--ink:#141a26;--mute:#566074;--line:#d5dbe5;--acc:#1f4fd8;--on:#fff;--go:#157347;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10131a;--card:#1a1f2a;--ink:#eef1f7;--mute:#a3adc0;--line:#2e3545;--acc:#7b9dff;--on:#0c1020;--go:#5fd393;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10131a;--card:#1a1f2a;--ink:#eef1f7;--mute:#a3adc0;--line:#2e3545;--acc:#7b9dff;--on:#0c1020;--go:#5fd393;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px 190px}
+main{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:12px}
+h1,h2,.big{font-family:"Barlow Condensed",system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+h1{font-size:34px}h2{font-size:22px}
+p{margin:0;color:var(--mute)}
+button,input{font:inherit;color:inherit;touch-action:manipulation}
+button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center}
+.row>.grow{flex:1;min-width:0}
+[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+article{background:var(--card);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:6px}
+article{flex-wrap:wrap}
+.how{flex:1 1 0;min-width:0;border:0;background:none;padding:0;text-align:left;font-weight:400}
+.link{color:var(--acc);font-size:15px;font-weight:600}
+.form{flex:1 0 100%;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.form svg{width:100%;background:var(--bg);border-radius:10px;display:block}
+.form .row button{padding:0 16px}
+.form ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.form p strong{color:var(--ink)}
+.angle strong{font-size:18px}
+svg line,svg polyline,svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.floor{stroke:var(--line);stroke-width:2}.eq{stroke:var(--mute);stroke-width:3}.pad{stroke:var(--mute);stroke-width:7}.plate{stroke:var(--acc);stroke-width:6}
+.torso{stroke:var(--ink);stroke-width:13}.leg{stroke:var(--ink);stroke-width:9}.arm{stroke:var(--ink);stroke-width:7}.halo{stroke:var(--bg);stroke-width:11}.head{fill:var(--ink)}
+.wt{fill:var(--acc)}.hub{fill:var(--bg)}.cb{stroke:var(--mute);stroke-width:1.5}.pul{fill:var(--bg);stroke:var(--mute);stroke-width:2.5}
+.ref{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:3 4}.arc{stroke:var(--acc);stroke-width:2.5}.deg{fill:var(--acc);font:700 14px "Barlow Condensed",system-ui,sans-serif;text-anchor:middle}
+article p{font-size:15px}
+h2{line-height:1.1}
+.step{width:44px;flex:none}
+input{width:68px;flex:none;min-height:44px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:20px;font-weight:600}
+#save{min-height:54px;font-size:18px;background:var(--acc);border-color:var(--acc);color:var(--on)}
+#save:disabled{opacity:.6}
+.opt{display:flex;gap:12px;align-items:flex-start;color:var(--mute);cursor:pointer}.opt strong{color:var(--ink)}
+.opt input{width:26px;min-height:26px;height:26px;margin:0;accent-color:var(--acc)}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+footer>div{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:8px}
+.big{font-size:52px;line-height:1;min-width:110px}
+.done .big{color:var(--go)}
+</style>
+</head>
+<body>
+<main>
+  <div><h1>Gym log</h1><p id="status">Loading your lifts…</p></div>
+  <div class="row"><button class="grow" id="d-w" aria-pressed="true">Weights day</button><button class="grow" id="d-l" aria-pressed="false">Leg day</button></div>
+  <p id="cardio"></p>
+  <div id="lifts" style="display:flex;flex-direction:column;gap:8px"></div>
+  <button id="save" disabled>Save workout</button>
+  <p id="saved" role="status"></p>
+  <label class="opt" for="lockon"><input type="checkbox" id="lockon"><span><strong>Lock screen timer</strong><br>Puts rest in your lock screen's media controls and chimes in your headphones. Pauses your music.</span></label>
+  <p id="lockhelp" hidden>On the lock screen: ⏭ starts a rest, ⏮ switches between 1:00, 1:30 and 2:00, and pause stops it. Start the first rest here.</p>
+</main>
+<footer><div id="timer">
+  <div class="row"><span class="big" id="clock" aria-live="off">1:30</span><p class="grow" id="tmsg">Tap a time to rest</p><button id="stop" style="padding:0 16px">Stop</button></div>
+  <div class="row"><button class="grow" data-s="60">1:00</button><button class="grow" data-s="90">1:30</button><button class="grow" data-s="120">2:00</button></div>
+</div></footer>
+<script>
+const DAYS={
+ w:{cardio:"30 min cardio, then 3 × 8 of each",lifts:[["chest","Dumbbell chest press",120,"lb each"],["row","Rows",120],["pulldown","Lat pulldown",120],["shoulder","Shoulder press",120],["pushdown","Tricep pushdown",90],["curl","Dumbbell curls",90,"lb each"],["forearm","Forearm curls",60]]},
+ l:{cardio:"40 min cardio, then 3 × 8 of each",lifts:[["legext","Leg extension",90],["hamcurl","Hamstring curl",90],["legpress","Leg press",120],["calf","Calf press",60],["incline","Incline dumbbell press",120,"lb each"]]}
+};
+const $=i=>document.getElementById(i);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+let day="w",sessions={},col=null;
+const KEY="gymlog",DRAFT="gymlog-draft";
+let drafts={};try{drafts=JSON.parse(localStorage.getItem(DRAFT))||{}}catch(e){}
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const id=()=>today()+"_"+day;
+const has=(s,l)=>s.lifts&&s.lifts[l]&&s.lifts[l].w!==""&&s.lifts[l].w!=null;
+function last(l){return Object.values(sessions).filter(s=>s.date<today()&&has(s,l)).sort((a,b)=>b.date.localeCompare(a.date))[0]}
+const nice=d=>new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
+function keep(l,v){
+  const k=id();if(!drafts[k])drafts={[k]:{},...Object.fromEntries(Object.entries(drafts).filter(([x])=>x.startsWith(today())))};
+  drafts[k][l]=v;try{localStorage.setItem(DRAFT,JSON.stringify(drafts))}catch(e){}
+  $("saved").textContent="Not saved yet";
+}
+function draw(){
+  $("cardio").textContent=DAYS[day].cardio;
+  for(const d of ["w","l"])$("d-"+d).setAttribute("aria-pressed",d===day);
+  $("lifts").replaceChildren(...DAYS[day].lifts.map(card));
+  $("save").textContent=sessions[id()]?"Update today's workout":"Save workout";
+  $("saved").textContent=drafts[id()]?"Not saved yet":"";
+}
+function card(l){
+  const [lid,name,,unit="lb",first=""]=l,p=last(lid),cur=sessions[id()];
+  const v=drafts[id()]?.[lid]??(cur?(has(cur,lid)?cur.lifts[lid].w:""):p?p.lifts[lid].w:first);
+  const input=el("input",{id:"w-"+lid,inputMode:"decimal",value:v,placeholder:"lb",ariaLabel:name+" weight, "+unit});
+  input.oninput=()=>keep(lid,input.value);
+  const bump=n=>{input.value=Math.max(0,(parseFloat(input.value)||0)+n);keep(lid,input.value)};
+  return el("article",{},
+    el("button",{className:"how",id:"how-"+lid,ariaExpanded:openLift===lid,onclick:()=>toggle(lid)},el("h2",{textContent:name}),el("span",{className:"link",textContent:(openLift===lid?"Hide form":"Show form")+(FORM[lid].bench!=null?" · bench "+FORM[lid].bench+"°":"")}),el("p",{textContent:p?"Last: "+p.lifts[lid].w+" "+unit+", "+nice(p.date):unit==="lb"?"No weight yet":"No weight yet, "+unit})),
+    el("button",{className:"step",textContent:"−5",ariaLabel:name+" minus 5",onclick:()=>bump(-5)}),input,
+    el("button",{className:"step",textContent:"+5",ariaLabel:name+" plus 5",onclick:()=>bump(5)}),
+    ...(openLift===lid?[panel(lid,name)]:[]));
+}
+$("save").onclick=async()=>{
+  const k=id(),s={date:today(),day,lifts:{}};
+  for(const [l] of DAYS[day].lifts){const w=parseFloat($("w-"+l).value.replace(",","."));if(w>=0)s.lifts[l]={w}}
+  if(!Object.keys(s.lifts).length){$("saved").textContent="Add at least one weight first";return}
+  $("save").disabled=true;
+  let here=false,there=false;
+  const all={...sessions,[k]:s};
+  try{localStorage.setItem(KEY,JSON.stringify(all));here=true}catch(e){}
+  if(col)try{await col.doc(k).set(s);there=true}catch(e){}
+  $("save").disabled=false;
+  if(here||there){sessions=all;delete drafts[k];try{localStorage.setItem(DRAFT,JSON.stringify(drafts))}catch(e){}draw()}
+  $("saved").textContent=there?"Saved to your account":here?"Saved on this phone":"Couldn't save. Turn off Private Browsing and tap again.";
+};
+// FORM GUIDE. Side view, facing right, on a 200 x 150 stage. Each lift has a start pose (a) and an end pose (b).
+const BONES=[["shoulder","hip"],["head","shoulder"],["elbow","shoulder"],["hand","elbow"],["grip","hand"],["knee","hip"],["ankle","knee"],["toe","ankle"]];
+const STAND={hip:[90,86],shoulder:[92,44],head:[95,27],knee:[93,112],ankle:[89,137],toe:[101,139]};
+const ln=(x1,y1,x2,y2,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${c}"/>`;
+const bell=p=>`<circle cx="${p.grip[0]}" cy="${p.grip[1]}" r="8" class="wt"/><circle cx="${p.grip[0]}" cy="${p.grip[1]}" r="2.5" class="hub"/>`;
+const roll=(x,y)=>`<circle cx="${x}" cy="${y}" r="5.5" class="wt"/>`;
+const cable=(p,x,y)=>ln(p.grip[0],p.grip[1],x,y,"cb")+`<circle cx="${x}" cy="${y}" r="5" class="pul"/>`+roll(p.grip[0],p.grip[1]);
+function bench(hip,deg){
+  const r=deg*Math.PI/180,u=[-Math.cos(r),-Math.sin(r)],h=[hip[0]-10*Math.sin(r),hip[1]+10*Math.cos(r)],sy=hip[1]+10,m=deg/2*Math.PI/180;
+  const mark=deg?ln(h[0],h[1],h[0]-34,h[1],"ref")+`<path d="M${h[0]-26} ${h[1]}A26 26 0 0 1 ${h[0]+26*u[0]} ${h[1]+26*u[1]}" class="arc"/><text x="${h[0]-(deg<45?50:42)*Math.cos(m)}" y="${h[1]-(deg<45?-6:36*Math.sin(m))}" class="deg">${deg}°</text>`:"";
+  return ln(h[0]+4,sy,h[0]+4,142,"eq")+(deg?"":ln(hip[0]-48,sy,hip[0]-48,142,"eq"))+mark+ln(h[0],h[1],h[0]+64*u[0],h[1]+64*u[1],"pad")+ln(hip[0]-4,sy,hip[0]+18,sy,"pad");
+}
+const seat=(x,y,back=true)=>ln(x+8,y+10,x+8,142,"eq")+ln(x-6,y+10,x+32,y+10,"pad")+(back?ln(x-11,y+4,x-21,y-46,"pad"):"");
+const sled={hip:[74,118],shoulder:[40,91],head:[27,80],elbow:[52,106],hand:[72,122]};
+const sledPad=ln(68,130,28,98,"pad")+ln(68,130,82,130,"pad");
+const plate=(p,k)=>{const x=p.toe[0]+k*.766,y=p.toe[1]-k*.643;return ln(x+13,y+15,x-7,y-8,"plate")};
+const FORM={
+ chest:{works:"Chest, triceps, front shoulders",bench:0,angle:"Flat bench, 0°",v:["Press up","Lower slowly"],
+  cues:["Pull your shoulder blades back and down, and keep them on the bench.","Lower until your elbows are about level with the bench, tucked roughly 45–60° from your sides.","Keep your wrists stacked over your elbows, feet flat."],avoid:"Flaring your elbows straight out to the sides.",
+  a:{hip:[112,94],shoulder:[68,94],head:[50,91],elbow:[78,102],hand:[76,78],knee:[142,92],ankle:[143,136],toe:[155,139]},b:{elbow:[72,71],hand:[70,47]},w:bell},
+ row:{works:"Mid-back, lats, biceps",note:"Seated cable row shown",v:["Pull to your belly","Let it out slowly"],
+  cues:["Sit tall and keep your torso nearly still.","Squeeze your shoulder blades together, then drive your elbows back.","Reach forward for a full stretch without rounding your back."],avoid:"Rocking back to move the weight.",
+  a:{hip:[64,110],shoulder:[66,67],head:[69,50],elbow:[88,76],hand:[110,81],knee:[96,93],ankle:[126,112],toe:[131,100]},b:{shoulder:[63,67],head:[66,50],elbow:[50,88],hand:[74,91]},
+  eq:()=>ln(50,120,96,120,"pad")+ln(70,120,70,142,"eq")+ln(133,118,140,92,"plate"),w:p=>cable(p,186,84)},
+ pulldown:{works:"Lats, upper back, biceps",v:["Pull down","Up slowly, 2–3 seconds"],
+  cues:["Start by pulling your shoulders down, then drive your elbows toward your ribs.","Bring the bar to your upper chest with only a slight lean back.","Let your arms go nearly straight at the top for a full stretch."],avoid:"Pulling behind your neck or swinging your body.",
+  a:{hip:[86,106],shoulder:[84,63],head:[86,46],elbow:[95,42],hand:[101,20],knee:[118,102],ankle:[118,136],toe:[130,139]},b:{shoulder:[79,64],head:[80,47],elbow:[83,88],hand:[101,69]},
+  eq:()=>seat(86,106,false)+ln(140,142,140,92,"eq")+ln(140,92,122,92,"eq")+roll(116,91),w:p=>cable(p,104,5)},
+ shoulder:{works:"Shoulders, triceps",bench:80,angle:"Bench at about 80°, one notch below straight up",note:"Dumbbells shown. On a machine, set the seat so the handles start near shoulder height.",v:["Press up","Lower slowly"],
+  cues:["Keep your back against the pad and your ribs down.","Start with the weights near ear height, elbows slightly in front of you.","Press up until your arms are nearly straight."],avoid:"Arching your lower back off the pad.",
+  a:{hip:[88,106],shoulder:[80,63],head:[82,46],elbow:[93,80],hand:[94,56],knee:[120,103],ankle:[120,136],toe:[132,139]},b:{elbow:[87,40],hand:[86,16]},w:bell},
+ pushdown:{works:"Triceps",v:["Push down","Up slowly"],
+  cues:["Pin your elbows to your sides and keep them there.","Push down until your arms are straight, then pause.","Come back up until your forearms are just above level."],avoid:"Leaning over and pushing with your shoulders.",
+  a:{...STAND,elbow:[93,69],hand:[113,60]},b:{hand:[101,91]},eq:()=>ln(150,142,150,6,"eq")+ln(150,6,122,6,"eq"),w:p=>cable(p,122,8)},
+ curl:{works:"Biceps",note:"Standing, no bench needed",v:["Curl up","Lower slowly"],
+  cues:["Stand tall with your elbows by your sides.","Curl with palms facing up, without letting your elbows drift forward.","Lower all the way until your arms are nearly straight."],avoid:"Swinging your hips to start the rep.",
+  a:{...STAND,elbow:[92,69],hand:[96,92]},b:{hand:[107,52]},w:bell},
+ forearm:{works:"Forearms, grip",note:"Sit on a flat bench",v:["Curl your wrists up","Lower slowly"],
+  cues:["Rest your forearms on your thighs, palms up, wrists just past your knees.","Move only your wrists.","Go light and use the full range."],avoid:"Lifting your forearms off your legs.",
+  a:{hip:[66,102],shoulder:[78,61],head:[86,46],elbow:[78,87],hand:[104,90],grip:[112,99],knee:[100,100],ankle:[100,136],toe:[112,139]},b:{grip:[112,80]},
+  eq:()=>ln(34,112,86,112,"pad")+ln(42,112,42,142,"eq")+ln(78,112,78,142,"eq"),w:bell},
+ legext:{works:"Quads (front of thighs)",v:["Straighten your legs","Lower slowly"],
+  cues:["Line your knees up with the machine's pivot.","Set the pad just above your ankles, on your shins.","Pause at the top, then lower under control."],avoid:"Lifting your hips off the seat.",
+  a:{hip:[76,90],shoulder:[67,48],head:[68,31],elbow:[70,72],hand:[84,88],knee:[112,88],ankle:[108,121],toe:[120,125]},b:{ankle:[144,81],toe:[146,69]},
+  eq:()=>seat(76,90)+`<circle cx="112" cy="88" r="9" class="pul"/>`,w:p=>offPad(p,-7)},
+ hamcurl:{works:"Hamstrings (back of thighs)",note:"Seated version shown. Lying down, it's the same bend at the knee.",v:["Pull your heels under","Let up slowly"],
+  cues:["Line your knees up with the machine's pivot.","Set the pad behind your lower calves, just above your heels.","Pull all the way under, pause, then return slowly."],avoid:"Letting the weight snap your legs back up.",
+  a:{hip:[76,90],shoulder:[67,48],head:[68,31],elbow:[70,72],hand:[84,88],knee:[112,88],ankle:[144,84],toe:[147,72]},b:{ankle:[104,120],toe:[115,125]},
+  eq:()=>seat(76,90)+roll(100,78)+`<circle cx="112" cy="88" r="9" class="pul"/>`,w:p=>offPad(p,7)},
+ legpress:{works:"Quads, glutes",note:"Angled sled shown",v:["Push away","Lower slowly"],ik:true,
+  cues:["Put your feet shoulder-width apart, in the middle of the plate.","Lower until your knees bend to about 90°, with your hips staying down.","Push through your whole foot and stop just short of locking your knees."],avoid:"Letting your knees cave in or your lower back curl off the pad.",
+  a:{...sled,knee:[75,82],ankle:[106,91],toe:[97.6,81]},b:{ankle:[124,76],toe:[115.6,66]},eq:()=>sledPad,w:p=>plate(p,7)},
+ calf:{works:"Calves",note:"Shown on the leg press",v:["Push through your toes","Lower your heels slowly"],
+  cues:["Put the balls of your feet on the bottom edge of the plate, heels hanging off.","Keep a slight bend in your knees and move only your ankles.","Get a full stretch, then pause at the top."],avoid:"Bouncing out of the bottom.",
+  a:{...sled,knee:[103,96],ankle:[127,75],toe:[115,68]},b:{toe:[129,61]},eq:()=>sledPad,w:p=>{const x=p.toe[0]+5,y=p.toe[1]-4;return ln(x+3,y+4,x-15,y-18,"plate")}},
+ incline:{works:"Upper chest, front shoulders, triceps",bench:30,angle:"Bench at 30°, usually 1–2 notches up from flat",v:["Press up","Lower slowly"],
+  cues:["Pull your shoulder blades back and down against the pad.","Lower the weights to the sides of your upper chest.","Press straight up toward the ceiling, not out over your belly."],avoid:"Setting the bench much past 45°, which turns it into a shoulder press.",
+  a:{hip:[110,106],shoulder:[72,84],head:[57,74],elbow:[83,94],hand:[82,70],knee:[140,102],ankle:[141,136],toe:[153,139]},b:{elbow:[77,61],hand:[75,37]},w:bell}
+};
+function offPad(p,k){const dx=p.ankle[0]-p.knee[0],dy=p.ankle[1]-p.knee[1],d=Math.hypot(dx,dy);return roll(p.knee[0]+dx*.88-k*dy/d*-1,p.knee[1]+dy*.88+k*dx/d*1)}
+function pose(f,t){
+  const A=f.a,B={...f.a,...f.b},p={},mix=(a,b)=>a+(b-a)*t;
+  A.grip=A.grip||null;
+  p.hip=A.hip;
+  for(const [c,par] of BONES){
+    if(c==="grip"&&!A.grip){p.grip=p.hand;continue}
+    if(f.ik&&(c==="knee"||c==="ankle"||c==="toe")){
+      p.ankle=[mix(A.ankle[0],B.ankle[0]),mix(A.ankle[1],B.ankle[1])];p.toe=[mix(A.toe[0],B.toe[0]),mix(A.toe[1],B.toe[1])];
+      const dx=p.ankle[0]-p.hip[0],dy=p.ankle[1]-p.hip[1],d=Math.min(67.9,Math.hypot(dx,dy)),g=Math.atan2(dy,dx)-Math.acos((1296+d*d-1024)/(72*d));
+      p.knee=[p.hip[0]+36*Math.cos(g),p.hip[1]+36*Math.sin(g)];continue}
+    const a=[A[c][0]-A[par][0],A[c][1]-A[par][1]],b=[B[c][0]-B[par][0],B[c][1]-B[par][1]];
+    const ga=Math.atan2(a[1],a[0]);let dg=Math.atan2(b[1],b[0])-ga;dg=Math.atan2(Math.sin(dg),Math.cos(dg));
+    const g=ga+dg*t,r=mix(Math.hypot(...a),Math.hypot(...b));
+    p[c]=[p[par][0]+r*Math.cos(g),p[par][1]+r*Math.sin(g)];
+  }
+  return p;
+}
+const poly=(pts,c)=>`<polyline points="${pts.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ")}" class="${c}"/>`;
+function picture(f,t){
+  const p=pose(f,t),arm=[p.shoulder,p.elbow,p.hand,p.grip];
+  return ln(8,143,192,143,"floor")+(f.bench!=null?bench(f.a.hip,f.bench):"")+(f.eq?f.eq(p):"")
+    +poly([p.hip,p.knee,p.ankle,p.toe],"leg")+poly([p.hip,p.shoulder],"torso")+`<circle cx="${p.head[0]}" cy="${p.head[1]}" r="9.5" class="head"/>`
+    +poly(arm,"halo")+f.w(p)+poly(arm,"arm");
+}
+let openLift=null,playing=true,clockT=0,lastT=0;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const ease=x=>x*x*(3-2*x);
+function phase(ms){const c=ms%4000;return c<500?[0,0]:c<1500?[ease((c-500)/1000),0]:c<1900?[1,0]:[1-ease((c-1900)/2100),1]}
+function frame(now){
+  const f=FORM[openLift],svg=$("stage");
+  if(!f||!svg)return;
+  if(playing)clockT+=Math.min(50,now-lastT);
+  lastT=now;
+  const [t,d]=phase(clockT);
+  svg.innerHTML=picture(f,t);
+  if($("move").textContent!==f.v[d])$("move").textContent=f.v[d];
+  if(playing)requestAnimationFrame(frame);
+}
+const run=()=>requestAnimationFrame(n=>{lastT=n;frame(n)});
+function panel(lid,name){
+  const f=FORM[lid],svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.id="stage";svg.setAttribute("viewBox","0 0 200 150");svg.setAttribute("role","img");svg.setAttribute("aria-label",name+" form, seen from the side");
+  const pp=el("button",{textContent:playing?"Pause":"Play",onclick:()=>{playing=!playing;pp.textContent=playing?"Pause":"Play";if(playing)run()}});
+  const box=el("div",{className:"form",id:"form-"+lid},svg,el("div",{className:"row"},el("strong",{id:"move",className:"grow"}),pp));
+  if(f.angle)box.append(el("div",{className:"angle"},el("strong",{textContent:f.angle}),el("p",{textContent:"To check it, open the iPhone Measure app, tap Level and rest the long edge of your phone on the back pad."})));
+  box.append(el("p",{textContent:"Works: "+f.works}),el("ol",{},...f.cues.map(c=>el("li",{textContent:c}))),el("p",{},el("strong",{textContent:"Avoid: "}),f.avoid));
+  if(f.note)box.append(el("p",{textContent:f.note}));
+  return box;
+}
+function toggle(lid){openLift=openLift===lid?null:lid;clockT=0;playing=!calm;draw();$("how-"+lid).focus({preventScroll:true});if(openLift){if(calm)clockT=1600;run()}}
+let end=0,len=90,audio=null;
+const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+function start(s){
+  len=s;end=Date.now()+s*1000;
+  if(!lockOn)try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
+  if(lockOn)lockStart(s);
+  tick();
+}
+// LOCK SCREEN. One long, silent track with a chime at 2:00. A rest of n seconds starts n seconds before the chime,
+// so a new rest is only a jump in a track that already plays, which works while the phone is locked.
+const CHIME=120,TAIL=600;
+let lockOn=false,track=null;
+try{lockOn=localStorage.getItem("gymlog-lock")==="1"}catch(e){}
+function makeTrack(){
+  const R=8000,n=(CHIME+TAIL)*R,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),txt=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+  txt(0,"RIFF");v.setUint32(4,36+n,true);txt(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R,true);v.setUint16(32,1,true);v.setUint16(34,8,true);txt(36,"data");v.setUint32(40,n,true);
+  [[0,660],[.28,880],[.56,1100]].forEach(([at,hz])=>{for(let i=0;i<R*.5;i++){const o=44+Math.round((CHIME+at)*R)+i;b[o]=Math.max(0,Math.min(255,b[o]+Math.round(70*Math.sin(2*Math.PI*hz*i/R)*Math.exp(-i/R*7)*Math.min(1,i/60))))}});
+  const a=new Audio(URL.createObjectURL(new Blob([b],{type:"audio/wav"})));a.preload="auto";return a;
+}
+function lockInfo(title,state){
+  const m=navigator.mediaSession;if(!m)return;
+  try{m.metadata=new MediaMetadata({title,artist:"Gym log"});m.playbackState=state}catch(e){}
+}
+function lockStart(s){
+  if(!track){
+    track=makeTrack();
+    const on=(k,f)=>{try{navigator.mediaSession.setActionHandler(k,f)}catch(e){}};
+    on("play",()=>start(len));on("pause",()=>stop());on("nexttrack",()=>start(len));on("previoustrack",()=>start(len===60?90:len===90?120:60));
+  }
+  const go=()=>{track.currentTime=Math.max(0,CHIME-(end-Date.now())/1000);try{navigator.mediaSession.setPositionState({duration:s,position:0,playbackRate:1})}catch(e){}};
+  if(track.readyState>0)go();else track.addEventListener("loadedmetadata",go,{once:true});
+  track.play().catch(()=>{$("tmsg").textContent="Lock screen sound didn't start. Tap a time again."});
+  lockInfo("Rest "+fmt(s),"playing");
+}
+function beep(){
+  if(!audio)return;
+  for(const t of [0,.3,.6]){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g);g.connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.18)}
+}
+function tick(){
+  if(!end)return;
+  const left=Math.ceil((end-Date.now())/1000);
+  if(left<=0){end=0;$("clock").textContent="Go!";$("tmsg").textContent="Next set";$("timer").className="done";if(lockOn&&track&&!track.paused)lockInfo("Go! Next set","playing");else beep();return}
+  $("clock").textContent=fmt(left);$("tmsg").textContent="Resting";$("timer").className="";
+}
+setInterval(tick,250);
+document.addEventListener("visibilitychange",tick);
+function stop(){end=0;if(track){track.pause();lockInfo("Rest "+fmt(len),"paused")}$("clock").textContent=fmt(len);$("tmsg").textContent="Tap a time to rest";$("timer").className=""}
+$("stop").onclick=stop;
+$("lockon").checked=lockOn;$("lockhelp").hidden=!lockOn;
+$("lockon").onchange=()=>{lockOn=$("lockon").checked;$("lockhelp").hidden=!lockOn;try{localStorage.setItem("gymlog-lock",lockOn?"1":"0")}catch(e){}if(!lockOn)stop()};
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>start(+b.dataset.s));
+$("d-w").onclick=()=>{day="w";openLift=null;draw()};
+$("d-l").onclick=()=>{day="l";openLift=null;draw()};
+function stored(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
+function show(msg){$("status").textContent=msg;$("save").disabled=false;draw()}
+(async()=>{
+  sessions=stored();draw();
+  try{
+    const limit=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error("slow")),10000))]);
+    const db=window.claude&&await limit(claude.use("db")), user=db&&await limit(claude.use("user"));
+    if(!user)return show("Saves on this phone");
+    const c=db.collection("data/users/"+await limit(user.id()));
+    const snap=await limit(c.get());
+    snap.docs.forEach(d=>{const v=d.data();if(v&&v.date&&v.lifts)sessions[d.id]=JSON.parse(JSON.stringify(v))});
+    col=c;show("Saves to your account");
+  }catch(e){show("Couldn't reach your account. Saving on this device only.")}
+})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
