@@ -127,9 +127,9 @@ dialog h2{font:700 28px/1.1 var(--num)}dialog h2:focus{outline:none}
 .boxes button{flex:1;min-height:48px;border-radius:12px;background:var(--well);font:700 22px var(--num);border:2px solid transparent}
 .boxes [aria-expanded=true]{border-color:var(--acc)}
 .boxes .all8{flex:1.4;background:var(--soft);color:var(--acc);font:600 16px var(--body)}
-.pad8{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:8px}
-.pad8 button{min-height:44px;border-radius:10px;background:var(--well);font:600 16px var(--body)}
-.pad8 button:last-child{font-size:13px}.pad8 .sel{background:var(--acc);color:var(--on)}
+.pad8{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}
+.pad8 button{min-height:48px;border-radius:10px;background:var(--well);font:600 18px var(--body)}
+.pad8 button:last-child{grid-column:span 2;font-size:16px}.pad8 .sel{background:var(--acc);color:var(--on)}
 .nums b small{font-weight:400;color:var(--mute);font-size:15px}
 
 /* Going up, warm-up */

@@ -147,7 +147,7 @@ function repsRow(name,get,set){
     box.replaceChildren(el("div",{className:"boxes"},el("span",{className:"mute",textContent:"Reps"}),
       Array.from({length:SETS},(_,i)=>{const b=el("button",{textContent:a[i]||"–",ariaLabel:name+" set "+(i+1)+", "+(a[i]?a[i]+" reps":"no reps yet"),onclick:()=>{on=on===i?-1:i;paint();box.querySelectorAll(".boxes button")[i].focus()}});b.setAttribute("aria-expanded",on===i);return b}),
       a.length?"":el("button",{className:"all8",textContent:"All 8s",ariaLabel:name+", all sets 8 reps",onclick:()=>{on=-1;set(Array(SETS).fill(TARGET));paint()}})),
-      ...(on<0?[]:[el("div",{className:"pad8"},Array.from({length:15},(_,i)=>i+1).concat(0).map(n=>el("button",{className:a[on]===n&&n?"sel":"",textContent:n||"None",onclick:()=>{const x=Array.from({length:SETS},(_,i)=>a[i]||0),i=on;x[i]=n;const nx=[i+1,i+2].find(j=>j<SETS&&!x[j]);set(x.some(Boolean)?x:[]);on=n&&nx!==undefined?nx:-1;paint();box.querySelectorAll(".boxes button")[on<0?i:on].focus()}})))]));
+      ...(on<0?[]:[el("div",{className:"pad8"},Array.from({length:12},(_,i)=>i+1).concat(0).map(n=>el("button",{className:a[on]===n&&n?"sel":"",textContent:n||"None",onclick:()=>{const x=Array.from({length:SETS},(_,i)=>a[i]||0),i=on;x[i]=n;const nx=[i+1,i+2].find(j=>j<SETS&&!x[j]);set(x.some(Boolean)?x:[]);on=n&&nx!==undefined?nx:-1;paint();box.querySelectorAll(".boxes button")[on<0?i:on].focus()}})))]));
   };
   paint();return box;
 }
