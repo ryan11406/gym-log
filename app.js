@@ -80,7 +80,7 @@ function saveBox(){
   const dirty=!!drafts[id()],saved=!!sessions[id()],counted=Object.values(dayState(day).c).some(n=>n>0);
   return el("div",{id:"savebox"},
     saved&&!dirty?el("p",{textContent:"Today's workout is saved."}):el("button",{className:"btn main",id:"save",textContent:saved?"Save changes":"Save workout",onclick:saveToday}),
-    (dirty||counted&&!saved)&&el("button",{className:"text",id:"discard",textContent:"Discard changes",onclick:()=>{const k=id(),was=drafts[k],back=clearSets(day);delete drafts[k];put(DRAFT,drafts);draw();toast("Changes discarded",()=>{if(was)drafts[k]=was;put(DRAFT,drafts);back();draw()})}}),
+    (dirty||counted&&!saved)&&el("button",{className:"text",id:"discard",textContent:"Discard all changes",onclick:()=>{const k=id(),was=drafts[k],back=clearSets(day);delete drafts[k];put(DRAFT,drafts);draw();toast("All "+DAYS[day].tab.toLowerCase()+" changes discarded",()=>{if(was)drafts[k]=was;put(DRAFT,drafts);back();draw()})}}),
     !(saved&&!dirty)&&el("p",{textContent:"Skipped a lift? Clear its weight first."}));
 }
 const plates=n=>el("span",{className:"plates",role:"img",ariaLabel:n+" of "+SETS+" sets done"},Array.from({length:SETS},(_,i)=>el("i",{className:i<n?"on":""})));
@@ -107,7 +107,7 @@ function details(l,o,v){
   // Refresh everything around the box, never the box itself, so the keyboard stays put.
   const mark=()=>{
     const fresh=liftRow(l),old=$("lift-"+l);
-    old.querySelector(".line").replaceWith(fresh.querySelector(".line"));old.querySelector(".extras").replaceWith(fresh.querySelector(".extras"));
+    old.querySelector(".line").replaceWith(fresh.querySelector(".line"));old.querySelector(".extras").replaceWith(fresh.querySelector(".extras"));old.querySelector(".one").replaceWith(fresh.querySelector(".one"));
     $("savebox").replaceWith(saveBox());drawTimer();
   };
   input.oninput=()=>{setValue(l,input.value);mark()};
@@ -125,7 +125,7 @@ function details(l,o,v){
     el("div",{className:"opts"},
       el("div",{className:"small"},el("button",{textContent:"−",ariaLabel:"15 seconds less rest",onclick:()=>setRest(-15)}),el("span",{textContent:"Rest "+fmt(o.rest)}),el("button",{textContent:"+",ariaLabel:"15 seconds more rest",onclick:()=>setRest(15)})),
       el("button",{className:"btn grow",id:"form",ariaExpanded:String(formOn),textContent:formOn?"Hide":FORM[l]?"Form":"Tip",onclick:()=>{formOn=!formOn;clockT=calm?1600:0;playing=!calm;draw();$("form").focus({preventScroll:true})}})),
-    count(day,l)>0&&el("button",{className:"text",id:"resetsets",textContent:"Reset set count",onclick:()=>{const d=day,s=dayState(d),n=s.c[l];s.c[l]=0;s.l=l;went=false;put(AT,at);draw();toast(o.name+" set count reset",()=>{s.c[l]=n;put(AT,at);draw()})}}),
+    el("div",{className:"one"},resetOne(l,o)),
     formOn&&formPanel(l,o));
 }
 // Three boxes, one per set. Tap one, pick a number; it moves to the next empty box by itself.
@@ -143,6 +143,19 @@ function repsRow(name,get,set){
 function muscleSelect(l){
   const s=el("select",{id:"muscle",onchange:()=>{plan.muscle[l]=s.value;savePlan()}},el("option",{value:"",textContent:"Choose"}),MUSCLE_ORDER.map(m=>el("option",{value:m,textContent:m})));
   s.value=plan.muscle[l]||"";return s;
+}
+// Puts one lift back to how it was: unsaved weight and reps, counted sets, and a rest running for it.
+function resetOne(l,o){
+  const k=id(),d=day,mine=[l,"r:"+l],has=drafts[k]&&mine.some(x=>x in drafts[k]);
+  if(!has&&!count(d,l)&&!(end&&at.day===d&&at.lift===l))return "";
+  return el("button",{className:"text",id:"resetone",textContent:"Reset this exercise",onclick:()=>{
+    const was=JSON.stringify(drafts[k]||null),n=count(d,l),s=dayState(d);
+    if(drafts[k]){mine.forEach(x=>delete drafts[k][x]);if(!Object.keys(drafts[k]).length)delete drafts[k]}
+    s.c[l]=0;s.l=l;went=false;
+    if(end&&at.day===d&&at.lift===l){end=0;at.end=0;stayAwake(false)}
+    put(DRAFT,drafts);put(AT,at);draw();
+    toast(o.name+" reset",()=>{const b=JSON.parse(was);if(b){const now=drafts[k]||(drafts[k]={});mine.forEach(x=>{if(x in b)now[x]=b[x]})}dayState(d).c[l]=n;put(DRAFT,drafts);put(AT,at);draw()});
+  }});
 }
 function saveToday(){
   const k=id(),s={date:today(),day,lifts:{}},ups=[];
