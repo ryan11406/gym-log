@@ -1,5 +1,5 @@
 // Data stays in this browser, under the same keys as every earlier version: gymlog (workouts), gymlog-plan, gymlog-draft.
-const KEY="gymlog",DRAFT="gymlog-draft",PLAN="gymlog-plan",AT="gymlog-at2",SETS=3;
+const KEY="gymlog",DRAFT="gymlog-draft",PLAN="gymlog-plan",AT="gymlog-at2",BACKUP="gymlog-backup",SETS=3;
 const DAYS={w:{tab:"Weights",name:"Weights day",cardio:"30 min cardio, then 3 sets of 8"},l:{tab:"Legs",name:"Leg day",cardio:"40 min cardio, then 3 sets of 8"}};
 const $=i=>document.getElementById(i);
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
@@ -12,14 +12,33 @@ const num=v=>{const n=parseFloat(String(v).replace(",","."));return n>=0?n:null}
 const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
 
 let sessions=read(KEY),drafts=read(DRAFT);
-let plan={w:["chest","row","pulldown","shoulder","pushdown","curl","forearm"],l:["legext","hamcurl","legpress","calf","incline"],custom:{},rest:{}};
-{const p=read(PLAN);if(Array.isArray(p.w)&&Array.isArray(p.l))plan={w:p.w,l:p.l,custom:p.custom||{},rest:p.rest||{}}}
+let plan={w:["chest","row","pulldown","shoulder","pushdown","curl","forearm"],l:["legext","hamcurl","legpress","calf","incline"],custom:{},rest:{},muscle:{}};
+{const p=read(PLAN);if(Array.isArray(p.w)&&Array.isArray(p.l))plan={w:p.w,l:p.l,custom:p.custom||{},rest:p.rest||{},muscle:p.muscle||{}}}
 const savePlan=()=>put(PLAN,plan);
 const ALL=Object.assign({},MINE,...Object.values(LIBRARY));
 const info=l=>{const a=ALL[l]||plan.custom[l]||[l,"lb",90];return {name:a[0],unit:a[1],rest:plan.rest[l]||a[2],bench:FORM[l]?FORM[l].bench??null:a[3]??null,tip:a[4]}};
 const benchWord=d=>d===0?"Flat bench":d<0?"Bench "+-d+"° decline":"Bench "+d+"°";
 
-let tab="workout",day="w",openLift=null,formOn=false,editing=false,openDay=null,edit=null;
+const muscles=l=>MUSCLES[l]||(plan.muscle[l]?[plan.muscle[l]]:[]);
+// GOING UP. After every set reached 8 reps, suggest the next step: the smallest usual jump for that kind of lift.
+const stepFor=(o,w)=>o.unit==="lb each"&&w<20?2.5:5;
+const counted=o=>/^lb/.test(o.unit);
+function nextUp(l){
+  const p=last(l),o=info(l);if(!p||!p.lifts[l].full||!counted(o))return null;
+  const w=p.lifts[l].w,to=o.unit==="lb help"?Math.max(0,w-5):w+stepFor(o,w);return to===w?null:to;
+}
+// WARM-UP. A few easy sets before a big lift, rounded to weights that exist.
+function warmup(l,o,w){
+  if(!w||o.rest<120&&!(ALL[l]&&ALL[l][2]>=120)||!["lb","lb each"].includes(o.unit))return [];
+  const bar=BARBELL.includes(l)?45:0,out=[];
+  for(const [part,reps] of w>=95?[[.4,8],[.6,5],[.8,3]]:[[.5,8],[.75,4]]){
+    const st=stepFor(o,w*part),x=Math.max(bar,Math.round(w*part/st)*st);
+    if(x>0&&x<w*.95&&!out.some(s=>s[0]===x))out.push([x,reps]);
+  }
+  return out;
+}
+
+let calMonth=null,tab="workout",day="w",openLift=null,formOn=false,editing=false,openDay=null,edit=null;
 const id=(d=day)=>today()+"_"+d;
 const has=(s,l)=>s&&s.lifts&&s.lifts[l]&&s.lifts[l].w!==""&&s.lifts[l].w!=null;
 const last=l=>Object.values(sessions).filter(s=>s.date<today()&&has(s,l)).sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -52,14 +71,17 @@ const title=(t,sub,...right)=>{$("head").replaceChildren(typeof t==="string"?el(
 function drawWorkout(){
   title(el("div",{className:"days"},Object.keys(DAYS).map(d=>{const b=el("button",{textContent:DAYS[d].tab,onclick:()=>{day=d;openLift=null;editing=false;if(!end)went=false;draw()}});b.setAttribute("aria-pressed",d===day);return b})),
     DAYS[day].cardio,el("button",{className:"text",id:"edit",textContent:editing?"Done":"Edit",onclick:()=>{editing=!editing;openLift=null;draw()}}));
-  const dirty=!!drafts[id()],saved=!!sessions[id()];
   $("view").replaceChildren(
     el("div",{className:"list"},plan[day].map(liftRow)),
     el("div",{className:"tools"},el("button",{className:"btn grow",id:"add",textContent:"+ Add exercise",onclick:()=>pick("Add to "+DAYS[day].name.toLowerCase(),plan[day],l=>{plan[day].push(l);savePlan();openLift=l;draw();toast(info(l).name+" added");$("lift-"+l).scrollIntoView({block:"center"})})})),
-    editing?"":el("div",{id:"savebox"},
-      saved&&!dirty?el("p",{textContent:"Today's workout is saved."}):el("button",{className:"btn main",id:"save",textContent:saved?"Save changes":"Save workout",onclick:saveToday}),
-      dirty&&el("button",{className:"text",id:"discard",textContent:"Discard changes",onclick:()=>{const k=id(),was=drafts[k];delete drafts[k];put(DRAFT,drafts);draw();toast("Changes discarded",()=>{drafts[k]=was;put(DRAFT,drafts);draw()})}}),
-      !(saved&&!dirty)&&el("p",{textContent:"Skipped a lift? Clear its weight first."})));
+    editing?"":saveBox());
+}
+function saveBox(){
+  const dirty=!!drafts[id()],saved=!!sessions[id()];
+  return el("div",{id:"savebox"},
+    saved&&!dirty?el("p",{textContent:"Today's workout is saved."}):el("button",{className:"btn main",id:"save",textContent:saved?"Save changes":"Save workout",onclick:saveToday}),
+    dirty&&el("button",{className:"text",id:"discard",textContent:"Discard changes",onclick:()=>{const k=id(),was=drafts[k];delete drafts[k];put(DRAFT,drafts);draw();toast("Changes discarded",()=>{drafts[k]=was;put(DRAFT,drafts);draw()})}}),
+    !(saved&&!dirty)&&el("p",{textContent:"Skipped a lift? Clear its weight first."}));
 }
 const plates=n=>el("span",{className:"plates",role:"img",ariaLabel:n+" of "+SETS+" sets done"},Array.from({length:SETS},(_,i)=>el("i",{className:i<n?"on":""})));
 function liftRow(l,i){
@@ -72,37 +94,62 @@ function liftRow(l,i){
       el("button",{className:"x",textContent:"✕",ariaLabel:"Remove "+o.name,onclick:()=>{const d=day,was=[...plan[d]];plan[d]=was.filter(x=>x!==l);savePlan();draw();toast(o.name+" removed. Its history is kept.",()=>{plan[d]=was;savePlan();draw()})}})));
     return box;
   }
-  const w=num(v),up=p&&w!=null&&w>p.lifts[l].w,unit=o.unit;
+  const w=num(v),up=p&&w!=null&&w>p.lifts[l].w,unit=o.unit,goal=nextUp(l),tryIt=goal!=null&&w===p.lifts[l].w&&!sessions[id()];
   const val=()=>w==null?el("span",{className:"val none",textContent:p?"Skipped":"Add"}):el("span",{className:"val"},String(w),el("small",{textContent:unit}));
   box.append(el("button",{className:"line",id:"line-"+l,ariaExpanded:String(shown),onclick:()=>{openLift=shown?null:l;formOn=false;if(!end&&openLift){point(day,l);went=false}draw();$("line-"+l).focus({preventScroll:true})}},
-    el("span",{className:"grow"},el("b",{textContent:o.name}),el("small",{className:up?"up":""},n?plates(n):"",up?"Up "+Math.round((w-p.lifts[l].w)*100)/100+" from "+nice(p.date):p?"Last "+p.lifts[l].w+" on "+nice(p.date):"First time")),
+    el("span",{className:"grow"},el("b",{textContent:o.name}),el("small",{className:up?"up":tryIt?"try":""},n?plates(n):"",up?"Up "+Math.round((w-p.lifts[l].w)*100)/100+" from "+nice(p.date):tryIt?"You got all 8s. Try "+goal:p?"Last "+p.lifts[l].w+" on "+nice(p.date):"First time")),
     shown?"":val()));
   if(shown)box.append(details(l,o,v));
   return box;
 }
 function details(l,o,v){
   const input=el("input",{id:"w-"+l,inputMode:"decimal",value:v,placeholder:o.unit,ariaLabel:o.name+", "+o.unit,enterKeyHint:"done"});
-  const mark=()=>{if(!$("discard")){const y=scrollY,f=document.activeElement===input;draw();scrollTo(0,y);if(f){const n=$("w-"+l);n.focus();n.setSelectionRange(n.value.length,n.value.length)}}};
+  // Refresh everything around the box, never the box itself, so the keyboard stays put.
+  const mark=()=>{
+    const fresh=liftRow(l),old=$("lift-"+l);
+    old.querySelector(".line").replaceWith(fresh.querySelector(".line"));old.querySelector(".extras").replaceWith(fresh.querySelector(".extras"));
+    $("savebox").replaceWith(saveBox());drawTimer();
+  };
   input.oninput=()=>{setValue(l,input.value);mark()};
   input.onkeydown=e=>{if(e.key==="Enter")input.blur()};
   const bump=n=>{input.value=Math.max(0,(num(input.value)||0)+n);setValue(l,input.value);mark()};
+  const p=last(l),goal=nextUp(l),tryIt=goal!=null&&num(v)===p.lifts[l].w&&!sessions[id()]?goal:null,warm=warmup(l,o,num(v));
   const setRest=n=>{plan.rest[l]=Math.max(15,Math.min(600,o.rest+n));savePlan();draw()};
   return el("div",{className:"open"},
     el("div",{className:"step"},el("button",{textContent:"−5",ariaLabel:o.name+" minus 5",onclick:()=>bump(-5)}),input,el("button",{textContent:"+5",ariaLabel:o.name+" plus 5",onclick:()=>bump(5)})),
+    el("div",{className:"extras"},
+    tryIt!=null&&el("button",{className:"btn goup",id:"goup",onclick:()=>{input.value=tryIt;setValue(l,tryIt);mark()}},el("b",{textContent:"Go "+(o.unit==="lb help"?"down":"up")+" to "+tryIt}),el("small",{textContent:"Fewer reps at first is fine. Build back to 8."})),
+    warm.length?el("p",{className:"warm"},el("b",{textContent:"Warm up "}),warm.map(([x,n])=>x+" × "+n).join(", then ")):null),
+    plan.custom[l]&&el("label",{className:"edit",htmlFor:"muscle"},el("span",{className:"grow",textContent:"Main muscle"}),muscleSelect(l)),
     el("div",{className:"opts"},
       el("div",{className:"small"},el("button",{textContent:"−",ariaLabel:"15 seconds less rest",onclick:()=>setRest(-15)}),el("span",{textContent:"Rest "+fmt(o.rest)}),el("button",{textContent:"+",ariaLabel:"15 seconds more rest",onclick:()=>setRest(15)})),
       el("button",{className:"btn grow",id:"form",ariaExpanded:String(formOn),textContent:formOn?"Hide":FORM[l]?"Form":"Tip",onclick:()=>{formOn=!formOn;clockT=calm?1600:0;playing=!calm;draw();$("form").focus({preventScroll:true})}})),
     formOn&&formPanel(l,o));
 }
+function muscleSelect(l){
+  const s=el("select",{id:"muscle",onchange:()=>{plan.muscle[l]=s.value;savePlan()}},el("option",{value:"",textContent:"Choose"}),MUSCLE_ORDER.map(m=>el("option",{value:m,textContent:m})));
+  s.value=plan.muscle[l]||"";return s;
+}
 function saveToday(){
   const k=id(),s={date:today(),day,lifts:{}},ups=[];
   for(const [l,v] of Object.entries(sessions[k]?.lifts||{}))if(!plan[day].includes(l))s.lifts[l]=v;
-  for(const l of plan[day]){const w=num(value(l));if(w==null)continue;s.lifts[l]={w};const p=last(l);if(p&&w>p.lifts[l].w)ups.push(info(l).name)}
+  for(const l of plan[day]){const w=num(value(l));if(w==null)continue;const old=sessions[k]?.lifts[l];s.lifts[l]=old?.full&&old.w===w?{w,full:true}:{w};const p=last(l);if(p&&w>p.lifts[l].w)ups.push(info(l).name)}
   const n=Object.keys(s.lifts).length;
   if(!n){toast(sessions[k]?"To clear the whole workout, delete it in History.":"Add at least one weight first. Tap a lift to start.");return}
   if(!persist(k,s)){toast("Couldn't save. Turn off Private Browsing and try again.");return}
   delete drafts[k];put(DRAFT,drafts);openLift=null;went=false;draw();
-  toast("Saved "+n+(n===1?" lift":" lifts")+(ups.length?". Up on "+(ups.length>2?ups.length+" of them":ups.join(" and ")):""));
+  const note="Saved "+n+(n===1?" lift":" lifts")+(ups.length?". Up on "+(ups.length>2?ups.length+" of them":ups.join(" and ")):"")+".";
+  if(!askReps(k,note))toast(note);
+}
+// One question after a workout. Each tap saves by itself, so closing it any way is fine.
+function askReps(k,note){
+  const s=sessions[k],ids=order(s).filter(l=>counted(info(l)));if(!ids.length)return false;
+  const set=(l,on)=>{const c=JSON.parse(JSON.stringify(sessions[k]));if(on)c.lifts[l].full=true;else delete c.lifts[l].full;persist(k,c)};
+  const rows=()=>$("s-list").replaceChildren(...ids.map(l=>{const on=!!sessions[k].lifts[l].full,b=el("button",{className:"item",onclick:()=>{set(l,!on);rows();$("s-list").children[ids.indexOf(l)].focus()}},el("span",{className:"tick",textContent:on?"✓":"",ariaHidden:"true"}),el("span",{className:"grow",textContent:info(l).name}),el("small",{textContent:sessions[k].lifts[l].w+" "+info(l).unit}));b.setAttribute("aria-pressed",on);return b}));
+  $("s-note").textContent=(note?note+" ":"")+"Tap the lifts where every set reached 8 reps. The app will suggest going up on those next time.";
+  rows();$("s-all").onclick=()=>{const all=ids.every(l=>sessions[k].lifts[l].full);ids.forEach(l=>set(l,!all));rows()};
+  $("s-done").onclick=()=>$("sheet").close();$("sheet").onclose=draw;
+  $("sheet").showModal();$("s-title").focus();$("s-list").scrollTop=0;return true;
 }
 
 /* ---------- Form guide ---------- */
@@ -137,28 +184,82 @@ const FULL={weekday:"short",month:"short",day:"numeric"};
 const order=s=>Object.keys(s.lifts).sort((a,b)=>{const p=plan[s.day]||[],i=x=>p.includes(x)?p.indexOf(x):99;return i(a)-i(b)});
 function drawHistory(){
   const all=Object.entries(sessions).sort((a,b)=>b[0].localeCompare(a[0]));
-  title("History",all.length?all.length+(all.length===1?" workout":" workouts")+", saved on this phone":"");
-  if(!all.length){$("view").replaceChildren(el("div",{className:"empty"},el("b",{textContent:"No workouts yet"}),"Save one and it shows up here. You can fix or delete it any time."));return}
-  const out=[];let month="",list;
+  title("History",all.length?all.length+(all.length===1?" workout":" workouts"):"");
+  if(!all.length){$("view").replaceChildren(el("div",{className:"empty"},el("b",{textContent:"No workouts yet"}),"Save one and it shows up here. You can fix or delete it any time."),backupBox());return}
+  const out=[calendar()];let month="",list;
   for(const [k,s] of all){
     const m=nice(s.date,{month:"long",year:"numeric"});
     if(m!==month){month=m;list=el("div",{className:"list"});out.push(el("h2",{className:"month",textContent:m}),list)}
     list.append(edit?.k===k?editor():past(k,s));
   }
-  $("view").replaceChildren(...out);
+  $("view").replaceChildren(...out,backupBox());
+}
+function calendar(){
+  const now=today().slice(0,7),m=calMonth||now,[y,mo]=m.split("-").map(Number),days=new Date(y,mo,0).getDate();
+  let first=0;try{const L=new Intl.Locale(navigator.language);first=((L.getWeekInfo?L.getWeekInfo():L.weekInfo).firstDay)%7}catch(e){}
+  const lead=(new Date(y,mo-1,1).getDay()-first+7)%7,by={};
+  for(const [k,s] of Object.entries(sessions))if(s.date.startsWith(m))(by[s.date]=by[s.date]||[]).push(k);
+  const move=n=>{calMonth=ymd(new Date(y,mo-1+n,1)).slice(0,7);const l=n<0?"cal-prev":"cal-next";draw();$(l).focus({preventScroll:true})};
+  const cells=Array.from({length:days},(_,i)=>{
+    const d=m+"-"+String(i+1).padStart(2,"0"),ks=by[d],kinds=ks?ks.map(k=>sessions[k].day):[];
+    const cls="cell"+(kinds.includes("w")?" w":"")+(kinds.includes("l")?" l":"")+(d===today()?" today":"");
+    return ks?el("button",{className:cls,textContent:i+1,ariaLabel:nice(d,FULL)+", "+kinds.map(k=>DAYS[k]?.name||"workout").join(" and "),onclick:()=>{openDay=ks[0];edit=null;draw();$("day-"+ks[0]).scrollIntoView({block:"center"})}}):el("span",{className:cls,textContent:i+1});
+  });
+  const n=Object.keys(by).length;
+  return el("section",{className:"cal"},
+    el("div",{className:"row"},el("b",{className:"grow",textContent:nice(m+"-01",{month:"long",year:"numeric"})}),el("button",{id:"cal-prev",className:"arrow",textContent:"‹",ariaLabel:"Previous month",onclick:()=>move(-1)}),el("button",{id:"cal-next",className:"arrow",textContent:"›",ariaLabel:"Next month",disabled:m>=now,onclick:()=>move(1)})),
+    el("div",{className:"cells"},Array.from({length:7},(_,i)=>el("span",{className:"dow",ariaHidden:"true",textContent:new Date(2023,0,1+first+i).toLocaleDateString(undefined,{weekday:"narrow"})})),Array.from({length:lead},()=>el("span")),cells),
+    el("p",{className:"key"},el("span",{className:"dotw"}),"Weights",el("span",{className:"dotl"}),"Legs",el("span",{className:"grow"}),n+(n===1?" day":" days")));
+}
+/* Backup: one file with everything. Restoring only adds what this phone doesn't have. */
+function backupBox(){
+  const at=read(BACKUP).date,since=Object.values(sessions).filter(s=>!at||s.date>at).length,due=since>=4;
+  const file=el("input",{type:"file",accept:".json,application/json",hidden:true,id:"restore-file",onchange:()=>{if(file.files[0])file.files[0].text().then(restore).catch(()=>toast("Couldn't read that file."));file.value=""}});
+  return el("section",{className:"backup"},el("b",{textContent:"Backup"}),el("p",{className:due?"due":"mute",textContent:(at?"Last backed up "+nice(at)+". ":Object.keys(sessions).length?"Never backed up. ":"")+"Your workouts are only on this phone. Save a copy to Files or iCloud Drive."}),
+    el("div",{className:"row"},el("button",{className:"btn grow"+(due?" main":""),id:"backup",textContent:"Back up",onclick:backup}),el("button",{className:"btn grow",id:"restore",textContent:"Restore",onclick:()=>file.click()})),file);
+}
+const bundle=()=>JSON.stringify({app:"gym-log",version:1,saved:today(),sessions,plan},null,1);
+async function backup(){
+  if(!Object.keys(sessions).length)return toast("Nothing to back up yet.");
+  const name="gym-log-"+today()+".json",f=new File([bundle()],name,{type:"application/json"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});
+    else{const a=el("a",{href:URL.createObjectURL(f),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+  }catch(e){if(e.name!=="AbortError")toast("Couldn't make the backup. Try again.");return}
+  put(BACKUP,{date:today()});draw();toast("Backup made");
+}
+function restore(text){
+  let b;try{b=JSON.parse(text)}catch(e){}
+  if(!b||b.app!=="gym-log"||typeof b.sessions!=="object"||!b.sessions)return toast("That isn't a Gym log backup.");
+  const was=sessions,wasPlan=JSON.stringify(plan),all={...sessions};let add=0,kept=0;
+  for(const s of Object.values(b.sessions)){
+    if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s.date)||!DAYS[s.day]||!s.lifts||typeof s.lifts!=="object")continue;
+    const lifts={};for(const [l,v] of Object.entries(s.lifts)){const w=num(v?.w);if(w!=null&&/^[a-z0-9]{1,24}$/i.test(l))lifts[l]=v.full===true?{w,full:true}:{w}}
+    const k=s.date+"_"+s.day;if(!Object.keys(lifts).length)continue;
+    if(all[k]){kept++;continue}
+    all[k]={date:s.date,day:s.day,lifts};add++;
+  }
+  if(!put(KEY,all))return toast("Couldn't restore. This phone is out of space for the app.");
+  const p=b.plan||{},fresh=!Object.keys(was).length;sessions=all;
+  for(const [l,c] of Object.entries(p.custom||{}))if(!plan.custom[l]&&Array.isArray(c)&&typeof c[0]==="string")plan.custom[l]=[c[0].slice(0,40),"lb",90];
+  for(const [l,m] of Object.entries(p.muscle||{}))if(!plan.muscle[l]&&MUSCLE_ORDER.includes(m))plan.muscle[l]=m;
+  if(fresh){for(const d of ["w","l"])if(Array.isArray(p[d]))plan[d]=[...new Set(p[d].filter(l=>ALL[l]||plan.custom[l]))];for(const [l,x] of Object.entries(p.rest||{}))if(x>=15&&x<=600)plan.rest[l]=x}
+  savePlan();draw();
+  toast(add?"Added "+add+(add===1?" workout":" workouts")+(kept?". Kept "+kept+" already here":""):"Everything in that backup is already here.",add?()=>{sessions=was;put(KEY,was);plan=JSON.parse(wasPlan);savePlan();draw()}:null);
 }
 function past(k,s){
   const shown=openDay===k,n=Object.keys(s.lifts).length;
-  return el("div",{className:"lift"},
+  return el("div",{className:"lift",id:"day-"+k},
     el("button",{className:"line",ariaExpanded:String(shown),onclick:()=>{openDay=shown?null:k;edit=null;draw()}},el("span",{className:"grow"},el("b",{textContent:nice(s.date,FULL)}),el("small",{textContent:(DAYS[s.day]?.name||"Workout")+", "+n+(n===1?" lift":" lifts")})),el("span",{className:"mute",textContent:shown?"▴":"▾",ariaHidden:"true"})),
-    shown&&el("div",{className:"open"},el("ul",{className:"nums"},order(s).map(l=>el("li",{},el("span",{textContent:info(l).name}),el("b",{textContent:(s.lifts[l].w??"–")+" "+info(l).unit})))),
-      el("button",{className:"btn",textContent:"Edit or delete",onclick:()=>{edit={k,date:s.date,day:s.day,lifts:Object.fromEntries(order(s).map(l=>[l,s.lifts[l].w??""]))};draw()}})));
+    shown&&el("div",{className:"open"},el("ul",{className:"nums"},order(s).map(l=>el("li",{},el("span",{textContent:info(l).name+(s.lifts[l].full?" ✓":"")}),el("b",{textContent:(s.lifts[l].w??"–")+" "+info(l).unit})))),
+      el("p",{className:"mute",textContent:"✓ means every set reached 8 reps."}),
+      el("div",{className:"row"},el("button",{className:"btn grow",textContent:"Mark 8s",onclick:()=>askReps(k)}),el("button",{className:"btn grow",textContent:"Edit or delete",onclick:()=>{edit={k,date:s.date,day:s.day,lifts:Object.fromEntries(order(s).map(l=>[l,s.lifts[l].w??""]))};draw()}}))));
 }
 function editor(){
   const o=edit,was=sessions[o.k],date=el("input",{id:"h-date",type:"date",value:o.date,max:today(),oninput:()=>{o.date=date.value}});
   const close=k=>{edit=null;openDay=k;draw()};
   const save=()=>{
-    const lifts={};for(const [l,v] of Object.entries(o.lifts)){const w=num(v);if(w!=null)lifts[l]={w}}
+    const lifts={};for(const [l,v] of Object.entries(o.lifts)){const w=num(v);if(w!=null)lifts[l]=was.lifts[l]?.full?{w,full:true}:{w}}
     if(!o.date)return toast("Pick a date");
     if(o.date>today())return toast("That date hasn't happened yet");
     if(!Object.keys(lifts).length)return toast("Nothing left in this workout. Use Delete instead.");
@@ -184,8 +285,20 @@ function drawTrends(){
   const ids=[...new Set([...plan.w,...plan.l,...Object.values(sessions).flatMap(s=>Object.keys(s.lifts))])].map(l=>[l,series(l)]).filter(([,a])=>a.length);
   const many=ids.filter(([,a])=>a.length>1),once=ids.filter(([,a])=>a.length===1);
   title("Trends",many.length?"Touch a chart to see any day":"");
-  $("view").replaceChildren(el("div",{className:"trends"},many.map(([l,a])=>trend(l,a)),
+  $("view").replaceChildren(el("div",{className:"trends"},week(),many.map(([l,a])=>trend(l,a)),
     (!many.length||once.length)&&el("div",{className:"empty"},el("b",{textContent:many.length?"Saved once so far":"Your charts start here"}),many.length?once.map(([l])=>info(l).name).join(", "):"Save a lift on two different days and its chart appears.")));
+}
+// Sets per muscle over the last 7 days. The log keeps one weight per lift, so each saved lift counts as 3 sets.
+function week(){
+  const from=ymd(new Date(Date.now()-6*864e5)),sets={},plans=[...plan.w,...plan.l];
+  for(const l of plans)for(const m of muscles(l))sets[m]=sets[m]||0;
+  let any=0;
+  for(const s of Object.values(sessions))if(s.date>=from&&s.date<=today())for(const l of Object.keys(s.lifts)){if(!has(s,l))continue;any++;muscles(l).forEach((m,i)=>{sets[m]=(sets[m]||0)+(i?SETS/2:SETS)})}
+  if(!any)return el("section",{className:"trend"},el("b",{textContent:"Sets per muscle"}),el("p",{className:"mute",textContent:"Nothing saved in the last 7 days. Your weekly sets show up here."}));
+  const list=MUSCLE_ORDER.filter(m=>m in sets),max=Math.max(12,...Object.values(sets));
+  return el("section",{className:"trend",id:"week"},el("b",{textContent:"Sets per muscle, last 7 days"}),
+    el("ul",{className:"bars",style:"--from:"+5/max*100+"%;--to:"+5/max*100+"%"},list.map(m=>el("li",{},el("span",{textContent:m}),el("span",{className:"bar"},el("i",{style:"width:"+sets[m]/max*100+"%"})),el("b",{textContent:sets[m]})))),
+    el("p",{className:"mute",textContent:"The shaded band is 5 to 10 sets, a good weekly range for growth. Each saved lift counts as 3 sets, or half that for muscles that only help."}));
 }
 function trend(l,a){
   const {name,unit}=info(l),z=a[a.length-1],diff=Math.round((z.w-a[0].w)*100)/100,far=nice(a[0].d,a[0].d.slice(0,4)===z.d.slice(0,4)?undefined:{month:"short",day:"numeric",year:"numeric"});
@@ -297,5 +410,5 @@ try{navigator.storage.persist()}catch(e){}
 if("serviceWorker" in navigator){
   const had=navigator.serviceWorker.controller;
   navigator.serviceWorker.register("sw.js").catch(()=>{});
-  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!end&&!edit&&!$("picker").open)location.reload()});
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!end&&!edit&&!document.querySelector("dialog[open]"))location.reload()});
 }

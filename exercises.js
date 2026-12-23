@@ -72,3 +72,15 @@ const LIBRARY={
   abwheel:["Ab wheel","reps",60,null,"Only roll out as far as you can keep your back flat."],
   pallof:["Pallof press","lb",60,null,"Press the handle straight out and don't let the cable turn you."],
   twist:["Russian twist","lb",60,null,"Turn your chest, not just your arms."]}};
+// MUSCLES. id: [main muscle, ...helpers]. A set counts as 1 for the main muscle and a half for each helper.
+const MUSCLES={
+ chest:["Chest","Triceps","Shoulders"],row:["Back","Biceps"],pulldown:["Back","Biceps"],shoulder:["Shoulders","Triceps"],pushdown:["Triceps"],curl:["Biceps"],forearm:["Forearms"],
+ legext:["Quads"],hamcurl:["Hamstrings"],legpress:["Quads","Glutes"],calf:["Calves"],incline:["Chest","Triceps","Shoulders"],
+ bbbench:["Chest","Triceps","Shoulders"],incbb:["Chest","Triceps","Shoulders"],decdb:["Chest","Triceps","Shoulders"],machpress:["Chest","Triceps","Shoulders"],dbfly:["Chest"],incfly:["Chest"],cablefly:["Chest"],pecdeck:["Chest"],dips:["Chest","Triceps","Shoulders"],pushups:["Chest","Triceps","Shoulders"],
+ dbrow:["Back","Biceps"],csrow:["Back","Biceps"],bbrow:["Back","Biceps"],mrow:["Back","Biceps"],tbar:["Back","Biceps"],clpull:["Back","Biceps"],pullup:["Back","Biceps"],apull:["Back","Biceps"],strarm:["Back"],backext:["Back","Glutes","Hamstrings"],deadlift:["Hamstrings","Glutes","Back"],shrug:["Back"],
+ lateral:["Shoulders"],cablelat:["Shoulders"],frontraise:["Shoulders"],reardelt:["Shoulders"],rearraise:["Shoulders"],facepull:["Shoulders","Back"],arnold:["Shoulders","Triceps"],ohp:["Shoulders","Triceps"],machsh:["Shoulders","Triceps"],
+ hammer:["Biceps","Forearms"],inccurl:["Biceps"],cablecurl:["Biceps"],ezcurl:["Biceps"],preacher:["Biceps"],ohtri:["Triceps"],skull:["Triceps"],kick:["Triceps"],revcurl:["Forearms","Biceps"],wristext:["Forearms"],
+ squat:["Quads","Glutes"],goblet:["Quads","Glutes"],hack:["Quads","Glutes"],smithsq:["Quads","Glutes"],rdl:["Hamstrings","Glutes"],dbrdl:["Hamstrings","Glutes"],lunge:["Quads","Glutes"],bss:["Quads","Glutes"],stepup:["Quads","Glutes"],hipthrust:["Glutes","Hamstrings"],lyingcurl:["Hamstrings"],hipabd:["Glutes"],hipadd:["Inner thighs"],standcalf:["Calves"],seatcalf:["Calves"],
+ plank:["Core"],cablecrunch:["Core"],hangraise:["Core"],legraise:["Core"],abwheel:["Core"],pallof:["Core"],twist:["Core"]};
+const MUSCLE_ORDER=["Chest","Back","Shoulders","Biceps","Triceps","Forearms","Quads","Hamstrings","Glutes","Inner thighs","Calves","Core"];
+const BARBELL=["bbbench","incbb","bbrow","deadlift","ohp","squat","rdl","hipthrust"];
