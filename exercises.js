@@ -83,4 +83,3 @@ const MUSCLES={
  squat:["Quads","Glutes"],goblet:["Quads","Glutes"],hack:["Quads","Glutes"],smithsq:["Quads","Glutes"],rdl:["Hamstrings","Glutes"],dbrdl:["Hamstrings","Glutes"],lunge:["Quads","Glutes"],bss:["Quads","Glutes"],stepup:["Quads","Glutes"],hipthrust:["Glutes","Hamstrings"],lyingcurl:["Hamstrings"],hipabd:["Glutes"],hipadd:["Inner thighs"],standcalf:["Calves"],seatcalf:["Calves"],
  plank:["Core"],cablecrunch:["Core"],hangraise:["Core"],legraise:["Core"],abwheel:["Core"],pallof:["Core"],twist:["Core"]};
 const MUSCLE_ORDER=["Chest","Back","Shoulders","Biceps","Triceps","Forearms","Quads","Hamstrings","Glutes","Inner thighs","Calves","Core"];
-const BARBELL=["bbbench","incbb","bbrow","deadlift","ohp","squat","rdl","hipthrust"];

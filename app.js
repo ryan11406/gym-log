@@ -38,17 +38,6 @@ function advice(l){
   if(x.reps[0]&&x.reps[0]<FLOOR){const to=help?x.w+st:x.w-st;return to<=0?null:{to,row:"Last time was heavy. Try "+to,btn:"Ease off to "+to,why:"You got "+x.reps[0]+" on your first set. Aim for at least 5."}}
   return {row:null,tip:"Last time "+sayReps(x.reps)+". Try for one more rep."};
 }
-// WARM-UP. A few easy sets before a big lift, rounded to weights that exist.
-function warmup(l,o,w){
-  if(!w||o.rest<120&&!(ALL[l]&&ALL[l][2]>=120)||!["lb","lb each"].includes(o.unit))return [];
-  const bar=BARBELL.includes(l)?45:0,out=[];
-  for(const [part,reps] of w>=95?[[.4,8],[.6,5],[.8,3]]:[[.5,8],[.75,4]]){
-    const st=stepFor(o,w*part),x=Math.max(bar,Math.round(w*part/st)*st);
-    if(x>0&&x<w*.95&&!out.some(s=>s[0]===x))out.push([x,reps]);
-  }
-  return out;
-}
-
 let calMonth=null,tab="workout",day="w",openLift=null,formOn=false,editing=false,openDay=null,edit=null;
 const id=(d=day)=>today()+"_"+d;
 const has=(s,l)=>s&&s.lifts&&s.lifts[l]&&s.lifts[l].w!==""&&s.lifts[l].w!=null;
@@ -124,14 +113,13 @@ function details(l,o,v){
   input.oninput=()=>{setValue(l,input.value);mark()};
   input.onkeydown=e=>{if(e.key==="Enter")input.blur()};
   const bump=n=>{input.value=Math.max(0,(num(input.value)||0)+n);setValue(l,input.value);mark()};
-  const p=last(l),a=advice(l),same=p&&num(v)===p.lifts[l].w&&!sessions[id()],tryIt=a?.row&&same?a.to:null,warm=warmup(l,o,num(v));
+  const p=last(l),a=advice(l),same=p&&num(v)===p.lifts[l].w&&!sessions[id()],tryIt=a?.row&&same?a.to:null;
   const setRest=n=>{plan.rest[l]=Math.max(15,Math.min(600,o.rest+n));savePlan();draw()};
   return el("div",{className:"open"},
     el("div",{className:"step"},el("button",{textContent:"−5",ariaLabel:o.name+" minus 5",onclick:()=>bump(-5)}),input,el("button",{textContent:"+5",ariaLabel:o.name+" plus 5",onclick:()=>bump(5)})),
     el("div",{className:"extras"},
     tryIt!=null&&el("button",{className:"btn goup",id:"goup",onclick:()=>{input.value=tryIt;setValue(l,tryIt);mark()}},el("b",{textContent:a.btn}),el("small",{textContent:a.why})),
-    a?.tip&&same&&el("p",{className:"mute",textContent:a.tip}),
-    warm.length?el("p",{className:"warm"},el("b",{textContent:"Warm up "}),warm.map(([x,n])=>x+" × "+n).join(", then ")):null),
+    a?.tip&&same&&el("p",{className:"mute",textContent:a.tip})),
     counted(o)&&repsRow(o.name,()=>repsOf(l),x=>{setReps(l,x);mark()}),
     plan.custom[l]&&el("label",{className:"edit",htmlFor:"muscle"},el("span",{className:"grow",textContent:"Main muscle"}),muscleSelect(l)),
     el("div",{className:"opts"},

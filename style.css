@@ -132,12 +132,11 @@ dialog h2{font:700 28px/1.1 var(--num)}dialog h2:focus{outline:none}
 .pad8 button:last-child{grid-column:span 2;font-size:16px}.pad8 .sel{background:var(--acc);color:var(--on)}
 .nums b small{font-weight:400;color:var(--mute);font-size:15px}
 
-/* Going up, warm-up */
+/* Going up */
 .try{color:var(--acc)!important;font-weight:600!important}
 .goup{background:var(--soft);min-height:60px;padding:8px 16px;text-align:left}
 .goup b{display:block;font-size:18px;color:var(--acc)}.goup small{font-size:15px;font-weight:400;color:var(--mute)}
 .extras{display:flex;flex-direction:column;gap:12px}.extras:empty{display:none}
-.warm{font-variant-numeric:tabular-nums;color:var(--mute)}.warm b{color:var(--ink);font-weight:600}
 select{min-height:48px;border:0;border-radius:12px;background:var(--well);color:var(--ink);font:600 16px var(--body);padding:0 12px}
 
 /* Calendar, backup, weekly sets */
