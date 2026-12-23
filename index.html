@@ -73,8 +73,10 @@ article>.grow,.item>.grow{flex:1;min-width:0}
 .chart:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:6px}
 .grid{stroke:var(--line);stroke-width:1}.trend{stroke:var(--acc);stroke-width:2}.pt{fill:var(--acc)}.now{fill:var(--acc);stroke:var(--card);stroke-width:2}.hair{stroke:var(--mute);stroke-width:1}
 .item small{color:var(--mute);font-weight:400;font-size:15px}
-.opt{display:flex;gap:12px;align-items:flex-start;color:var(--mute);cursor:pointer}.opt strong{color:var(--ink)}
-.opt input{width:26px;min-height:26px;height:26px;margin:0;accent-color:var(--acc)}
+details{background:var(--card);border-radius:14px;padding:0 14px}details[open]{padding-bottom:14px}
+summary{padding:14px 0;font-weight:600;cursor:pointer}
+details ol{margin:12px 0;padding-left:22px;display:flex;flex-direction:column;gap:10px}details p+p,details a+p{margin-top:12px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;color:var(--acc);font-weight:600;text-decoration:none}
 footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
 footer>#timer{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:8px}
 .big{font-size:52px;line-height:1;min-width:110px}
@@ -89,8 +91,18 @@ footer>#timer{max-width:520px;margin:auto;display:flex;flex-direction:column;gap
   <div id="lifts" style="display:flex;flex-direction:column;gap:8px"></div>
   <div class="row" id="tools"><button class="grow" id="add">+ Add exercise</button><button class="pad16" id="edit" aria-pressed="false">Edit list</button></div>
   <div id="savebox"><button id="save" disabled>Save workout</button><div class="row"><p id="saved" class="grow" role="status"></p><button id="discard" class="pad16" hidden>Discard changes</button></div></div>
-  <div id="lockbox"><label class="opt" for="lockon"><input type="checkbox" id="lockon"><span><strong>Lock screen timer (pauses your music)</strong><br>Leave this off to keep your music playing. The chime then plays over it, as long as the app is on screen and Silent Mode is off.</span></label>
-  <p id="lockhelp" hidden>On the lock screen: ⏭︎ starts a rest, ⏮︎ switches between 1:00, 1:30 and 2:00, and pause stops it. Start the first rest here.</p></div>
+  <div id="lockbox"><details><summary>Rest timer on your lock screen</summary>
+  <p>Your music plays through the whole rest. It only dips when your phone says "Go". Nothing to dismiss.</p>
+  <ol>
+    <li><a class="btn" href="shortcuts://create-shortcut">Open a new shortcut</a></li>
+    <li>Add <strong>Wait</strong> and set it to 90 seconds.</li>
+    <li>Add <strong>Vibrate Device</strong>.</li>
+    <li>Add <strong>Speak Text</strong> and type Go.</li>
+    <li>Name it <strong>Rest</strong>, then tap Done.</li>
+    <li>Touch and hold your lock screen, tap Customize, then Lock Screen. Remove the flashlight, tap +, and pick your Rest shortcut.</li>
+  </ol>
+  <a class="btn" href="shortcuts://run-shortcut?name=Rest">Try it, then lock your phone</a>
+  <p>If you can feel the buzz in your pocket, delete Speak Text and your music won't stop at all.</p></details></div>
 </main>
 <dialog id="picker" aria-labelledby="p-title"><div class="row"><h2 class="grow" id="p-title" tabindex="-1"></h2><button id="p-close" class="pad16">Close</button></div><p id="p-note"></p><input id="p-q" type="search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off"><div id="p-list"></div></dialog>
 <footer><div id="toast" role="status" hidden></div><div id="timer">
@@ -460,47 +472,19 @@ let end=0,len=90,audio=null;
 const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
 function start(s){
   len=s;end=Date.now()+s*1000;timerSpot();
-  if(!lockOn)try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
-  if(lockOn)lockStart(s);
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
   stayAwake(true);
   tick();
 }
-// LOCK SCREEN. One long, silent track with a chime at 2:00. A rest of n seconds starts n seconds before the chime,
-// so a new rest is only a jump in a track that already plays, which works while the phone is locked.
-const CHIME=120,TAIL=600;
-let lockOn=false,track=null;
-// "ambient" sound mixes with other apps but stops on lock. "playback" survives lock but pauses other apps. iPhones offer web apps no third choice.
-function soundMode(){try{navigator.audioSession.type=lockOn?"playback":"ambient"}catch(e){}}
+// "ambient" lets the chime play over other apps' music instead of pausing it.
+try{navigator.audioSession.type="ambient"}catch(e){}
 // Keeps the screen on during a rest, so the chime can play.
 let awake=null;
 async function stayAwake(on){
   try{
-    if(!on||lockOn){const a=awake;awake=null;if(a)await a.release();return}
+    if(!on){const a=awake;awake=null;if(a)await a.release();return}
     if(!awake&&document.visibilityState==="visible"){const a=await navigator.wakeLock.request("screen");if(!end)return a.release();awake=a;a.addEventListener("release",()=>{if(awake===a)awake=null})}
   }catch(e){}
-}
-try{lockOn=localStorage.getItem("gymlog-lock2")==="1"}catch(e){}
-soundMode();
-function makeTrack(){
-  const R=8000,n=(CHIME+TAIL)*R,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),txt=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
-  txt(0,"RIFF");v.setUint32(4,36+n,true);txt(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R,true);v.setUint16(32,1,true);v.setUint16(34,8,true);txt(36,"data");v.setUint32(40,n,true);
-  [[0,660],[.28,880],[.56,1100]].forEach(([at,hz])=>{for(let i=0;i<R*.5;i++){const o=44+Math.round((CHIME+at)*R)+i;b[o]=Math.max(0,Math.min(255,b[o]+Math.round(70*Math.sin(2*Math.PI*hz*i/R)*Math.exp(-i/R*7)*Math.min(1,i/60))))}});
-  const a=new Audio(URL.createObjectURL(new Blob([b],{type:"audio/wav"})));a.preload="auto";return a;
-}
-function lockInfo(title,state){
-  const m=navigator.mediaSession;if(!m)return;
-  try{m.metadata=new MediaMetadata({title,artist:"Gym log"});m.playbackState=state}catch(e){}
-}
-function lockStart(s){
-  if(!track){
-    track=makeTrack();
-    const on=(k,f)=>{try{navigator.mediaSession.setActionHandler(k,f)}catch(e){}};
-    on("play",()=>start(len));on("pause",()=>stop());on("nexttrack",()=>start(len));on("previoustrack",()=>start(len===60?90:len===90?120:60));
-  }
-  const go=()=>{track.currentTime=Math.max(0,CHIME-(end-Date.now())/1000);try{navigator.mediaSession.setPositionState({duration:s,position:0,playbackRate:1})}catch(e){}};
-  if(track.readyState>0)go();else track.addEventListener("loadedmetadata",go,{once:true});
-  track.play().catch(()=>{$("tmsg").textContent="Lock screen sound didn't start. Tap a time again."});
-  lockInfo("Rest "+fmt(s),"playing");
 }
 function beep(){
   if(!audio)return;
@@ -509,15 +493,13 @@ function beep(){
 function tick(){
   if(!end)return;
   const left=Math.ceil((end-Date.now())/1000);
-  if(left<=0){end=0;stayAwake(false);$("clock").textContent="Go!";$("tmsg").textContent="Next set";$("timer").className="done";if(lockOn&&track&&!track.paused)lockInfo("Go! Next set","playing");else beep();return}
+  if(left<=0){end=0;stayAwake(false);$("clock").textContent="Go!";$("tmsg").textContent="Next set";$("timer").className="done";beep();return}
   $("clock").textContent=fmt(left);$("tmsg").textContent="Resting";$("timer").className="";
 }
 setInterval(tick,250);
 document.addEventListener("visibilitychange",()=>{tick();if(end)stayAwake(true)});
-function stop(){end=0;stayAwake(false);timerSpot();if(track){track.pause();lockInfo("Rest "+fmt(len),"paused")}$("clock").textContent=fmt(len);$("tmsg").textContent="Tap a time to rest";$("timer").className=""}
+function stop(){end=0;stayAwake(false);timerSpot();$("clock").textContent=fmt(len);$("tmsg").textContent="Tap a time to rest";$("timer").className=""}
 $("stop").onclick=stop;
-$("lockon").checked=lockOn;$("lockhelp").hidden=!lockOn;
-$("lockon").onchange=()=>{lockOn=$("lockon").checked;$("lockhelp").hidden=!lockOn;try{localStorage.setItem("gymlog-lock2",lockOn?"1":"0")}catch(e){}stop();soundMode()};
 document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>start(+b.dataset.s));
 for(const d of ["w","l","h","t"])$("d-"+d).onclick=()=>{day=d;openLift=null;open=null;editing=false;draw()};
 function show(msg){$("status").textContent=msg;$("save").disabled=false;draw()}
