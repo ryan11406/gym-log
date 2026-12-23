@@ -10,14 +10,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<meta name="claude:search" content="A workout tracker for a weights day and a leg day. See what you lifted last time, adjust one weight per lift, and save the whole workout at the end. Past workouts can be edited or deleted, each lift has a weight trend chart, and more exercises added from a searchable library. Has a rest timer with three lengths, and an animated form guide with bench angles for each lift. Blue and white, made for a phone.">
+<meta name="claude:search" content="A workout tracker for a weights day and a leg day. See what you lifted last time, adjust one weight per lift, and save the whole workout at the end. Past workouts can be edited or deleted, each lift has a weight trend chart, and more exercises added from a searchable library. Has a rest timer that suggests a length for the lift you're on, and an animated form guide with bench angles for each lift. Blue and white, made for a phone.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eef1f5;--card:#fff;--ink:#141a26;--mute:#566074;--line:#d5dbe5;--acc:#1f4fd8;--on:#fff;--go:#157347;--bad:#b3261e;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10131a;--card:#1a1f2a;--ink:#eef1f7;--mute:#a3adc0;--line:#2e3545;--acc:#7b9dff;--on:#0c1020;--go:#5fd393;--bad:#ff9b92;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#10131a;--card:#1a1f2a;--ink:#eef1f7;--mute:#a3adc0;--line:#2e3545;--acc:#7b9dff;--on:#0c1020;--go:#5fd393;--bad:#ff9b92;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;padding:calc(30px + env(safe-area-inset-top)) 16px 190px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;padding:calc(30px + env(safe-area-inset-top)) 16px 250px}
 main{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:12px}
 h1,h2,.big{font-family:"Barlow Condensed",system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
 h1{font-size:34px}h2{font-size:22px}
@@ -73,14 +73,14 @@ article>.grow,.item>.grow{flex:1;min-width:0}
 .chart:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:6px}
 .grid{stroke:var(--line);stroke-width:1}.trend{stroke:var(--acc);stroke-width:2}.pt{fill:var(--acc)}.now{fill:var(--acc);stroke:var(--card);stroke-width:2}.hair{stroke:var(--mute);stroke-width:1}
 .item small{color:var(--mute);font-weight:400;font-size:15px}
-details{background:var(--card);border-radius:14px;padding:0 14px}details[open]{padding-bottom:14px}
-summary{padding:14px 0;font-weight:600;cursor:pointer}
-details ol{margin:12px 0;padding-left:22px;display:flex;flex-direction:column;gap:10px}details p+p,details a+p{margin-top:12px}
-.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;color:var(--acc);font-weight:600;text-decoration:none}
+#lift{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;text-align:left;font-size:18px}
+#lift small{color:var(--mute);font-weight:400;font-size:15px}#lift .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rests button{min-height:52px;font-size:17px}#rests .main{flex:1.8}
 footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
 footer>#timer{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:8px}
 .big{font-size:52px;line-height:1;min-width:110px}
 .done .big{color:var(--go)}
+footer:has(.done){box-shadow:inset 0 4px var(--go)}
 </style>
 </head>
 <body>
@@ -91,23 +91,13 @@ footer>#timer{max-width:520px;margin:auto;display:flex;flex-direction:column;gap
   <div id="lifts" style="display:flex;flex-direction:column;gap:8px"></div>
   <div class="row" id="tools"><button class="grow" id="add">+ Add exercise</button><button class="pad16" id="edit" aria-pressed="false">Edit list</button></div>
   <div id="savebox"><button id="save" disabled>Save workout</button><div class="row"><p id="saved" class="grow" role="status"></p><button id="discard" class="pad16" hidden>Discard changes</button></div></div>
-  <div id="lockbox"><details><summary>Rest timer on your lock screen</summary>
-  <p>Your music plays through the whole rest. It only dips when your phone says "Go". Nothing to dismiss.</p>
-  <ol>
-    <li><a class="btn" href="shortcuts://create-shortcut">Open a new shortcut</a></li>
-    <li>Add <strong>Wait</strong> and set it to 90 seconds.</li>
-    <li>Add <strong>Vibrate Device</strong>.</li>
-    <li>Add <strong>Speak Text</strong> and type Go.</li>
-    <li>Name it <strong>Rest</strong>, then tap Done.</li>
-    <li>Touch and hold your lock screen, tap Customize, then Lock Screen. Remove the flashlight, tap +, and pick your Rest shortcut.</li>
-  </ol>
-  <a class="btn" href="shortcuts://run-shortcut?name=Rest">Try it, then lock your phone</a>
-  <p>If you can feel the buzz in your pocket, delete Speak Text and your music won't stop at all.</p></details></div>
+  <div id="lockbox"><p>The rest chime plays over your music while this app is on screen. Turn Silent Mode off to hear it.</p></div>
 </main>
 <dialog id="picker" aria-labelledby="p-title"><div class="row"><h2 class="grow" id="p-title" tabindex="-1"></h2><button id="p-close" class="pad16">Close</button></div><p id="p-note"></p><input id="p-q" type="search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off"><div id="p-list"></div></dialog>
 <footer><div id="toast" role="status" hidden></div><div id="timer">
-  <div class="row"><span class="big" id="clock" aria-live="off">1:30</span><p class="grow" id="tmsg">Tap a time to rest</p><button id="stop" style="padding:0 16px">Stop</button></div>
-  <div class="row"><button class="grow" data-s="60">1:00</button><button class="grow" data-s="90">1:30</button><button class="grow" data-s="120">2:00</button></div>
+  <button id="lift"></button>
+  <div class="row"><span class="big" id="clock">1:30</span><p class="grow" id="tmsg" role="status"></p><button id="stop" class="pad16" hidden>Stop</button></div>
+  <div class="row" id="rests"></div>
 </div></footer>
 <script>
 // EXERCISES. id: [name, unit, rest in seconds, bench angle or null, tip]. The 12 in MINE are the ones with an animation in FORM.
@@ -226,8 +216,6 @@ function keep(l,v){
   (drafts[k]=drafts[k]||{})[l]=v;put(DRAFT,drafts);unsaved();
 }
 function unsaved(){const d=!!drafts[id()];$("saved").textContent=d?"Not saved yet":"";$("discard").hidden=!d}
-// The timer belongs to the lifting tabs. Elsewhere it shows only while a rest is running.
-function timerSpot(){const off=(day==="h"||day==="t")&&!end;$("timer").hidden=off;document.querySelector("footer").className=off?"off":""}
 function draw(){
   const h=day==="h",t=day==="t";
   for(const d of ["w","l","h","t"])$("d-"+d).setAttribute("aria-pressed",d===day);
@@ -337,7 +325,7 @@ function trend(l,a){
 }
 // PICKER
 function pick(title,note,taken,done){
-  const list=$("p-list"),q=$("p-q");$("p-title").textContent=title;$("p-note").textContent=note;q.value="";
+  const list=$("p-list"),q=$("p-q");$("p-title").textContent=title;$("p-note").textContent=note;q.value="";q.hidden=false;
   const choose=l=>{$("picker").close();done(l)};
   const fill=()=>{
     const t=q.value.trim().toLowerCase(),words=t.split(/\s+/);let n=0,exact=false;
@@ -468,13 +456,42 @@ function panel(lid,name){
   return box;
 }
 function toggle(lid){openLift=openLift===lid?null:lid;clockT=0;playing=!calm;draw();$("how-"+lid).focus({preventScroll:true});if(openLift){if(calm)clockT=1600;run()}}
-let end=0,len=90,audio=null;
-const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+// REST TIMER. It follows the workout: which lift, which of 3 sets, and that lift's suggested rest.
+const SETS=3,AT="gymlog-at",fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+let audio=null,went=false,at=read(AT),end=0,len=90;
+if(at.date!==today())at={date:today()};
+if(at.end){end=at.end;len=at.len}
+const timerDay=()=>end||went?at.day||day:day;
+function place(d){
+  if(at.date!==today())at={date:today(),end:at.end,len:at.len,day:at.day};
+  const ids=plan[d];if(!ids||!ids.length)return null;
+  const p=at[d]=at[d]||{n:1,did:[]};
+  if(!ids.includes(p.l)){p.l=ids.find(x=>!p.did.includes(x))||ids[0];p.n=1}
+  return p;
+}
+const following=(d,p)=>{const ids=plan[d],i=ids.indexOf(p.l),left=x=>x!==p.l&&!p.did.includes(x);return ids.slice(i+1).find(left)||ids.find(left)};
+function advance(d){
+  const p=place(d);if(!p||p.done)return;
+  if(p.n<SETS){p.n++;return}
+  const nx=following(d,p);p.did.push(p.l);if(nx){p.l=nx;p.n=1}else p.done=true;
+}
+function timerSpot(){
+  const off=(day==="h"||day==="t")&&!end;$("timer").hidden=off;document.querySelector("footer").className=off?"off":"";
+  if(off)return;
+  const d=timerDay(),p=place(d),o=p&&info(p.l),rec=p&&!p.done?o.rest:90,opts=rec>=180?[90,120,180]:[60,90,120];
+  $("lift").hidden=!p;
+  if(p)$("lift").replaceChildren(el("span",{className:"grow",textContent:p.done?"All lifts done":o.name}),el("small",{textContent:p.done?"":"Set "+p.n+" of "+SETS}),el("small",{textContent:"▾",ariaHidden:"true"}));
+  $("rests").replaceChildren(...opts.map(s=>{const sug=!!p&&!p.done&&s===rec;return el("button",{className:"grow"+(sug?" main":""),ariaLabel:"Rest "+fmt(s)+(sug?", suggested for "+o.name:""),onclick:()=>start(s)},el("span",{textContent:(sug?"Rest ":"")+fmt(s)}))}));
+  $("stop").hidden=!end;$("timer").className=went?"done":"";
+  if(end){const nx=p&&!p.done&&p.n===SETS?following(d,p):null;$("tmsg").textContent=!p||p.done?"Resting":p.n<SETS?"Then set "+(p.n+1):nx?"Then "+info(nx).name:"Last one"}
+  else{$("clock").textContent=went?"Go!":fmt(rec);$("tmsg").textContent=p&&p.done?"Save your workout when you're ready":went?(p?"Set "+p.n:"Next set"):"Tap Rest after your set"}
+}
+const keepAt=()=>put(AT,Object.assign(at,{end,len}));
 function start(s){
-  len=s;end=Date.now()+s*1000;timerSpot();
+  if(!end)at.day=day;
+  went=false;len=s;at.from=Date.now();end=at.from+s*1000;keepAt();
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
-  stayAwake(true);
-  tick();
+  stayAwake(true);timerSpot();tick();
 }
 // "ambient" lets the chime play over other apps' music instead of pausing it.
 try{navigator.audioSession.type="ambient"}catch(e){}
@@ -486,22 +503,29 @@ async function stayAwake(on){
     if(!awake&&document.visibilityState==="visible"){const a=await navigator.wakeLock.request("screen");if(!end)return a.release();awake=a;a.addEventListener("release",()=>{if(awake===a)awake=null})}
   }catch(e){}
 }
-function beep(){
+async function chime(){
   if(!audio)return;
-  for(const t of [0,.3,.6]){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g);g.connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.18)}
+  try{await audio.resume()}catch(e){}
+  [[0,659],[.18,880],[.36,1319]].forEach(([t,hz])=>{const o=audio.createOscillator(),g=audio.createGain(),n=audio.currentTime+t;o.type="triangle";o.frequency.value=hz;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.55,n+.015);g.gain.exponentialRampToValueAtTime(.001,n+.9);o.connect(g);g.connect(audio.destination);o.start(n);o.stop(n+.95)});
 }
+function finish(rang){const d=at.day||day;end=0;went=rang;stayAwake(false);advance(d);keepAt();timerSpot()}
 function tick(){
   if(!end)return;
   const left=Math.ceil((end-Date.now())/1000);
-  if(left<=0){end=0;stayAwake(false);$("clock").textContent="Go!";$("tmsg").textContent="Next set";$("timer").className="done";beep();return}
-  $("clock").textContent=fmt(left);$("tmsg").textContent="Resting";$("timer").className="";
+  if(left<=0){const late=Date.now()-end;finish(true);if(late<10000)chime();return}
+  $("clock").textContent=fmt(left);
 }
 setInterval(tick,250);
 document.addEventListener("visibilitychange",()=>{tick();if(end)stayAwake(true)});
-function stop(){end=0;stayAwake(false);timerSpot();$("clock").textContent=fmt(len);$("tmsg").textContent="Tap a time to rest";$("timer").className=""}
-$("stop").onclick=stop;
-document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>start(+b.dataset.s));
-for(const d of ["w","l","h","t"])$("d-"+d).onclick=()=>{day=d;openLift=null;open=null;editing=false;draw()};
+// Stop within 5 seconds undoes a mistaken tap. Later, it means you're ready for the next set.
+$("stop").onclick=()=>{if(Date.now()-at.from<5000){end=0;stayAwake(false);keepAt();timerSpot()}else finish(false)};
+$("lift").onclick=()=>{
+  const d=timerDay(),p=place(d);$("p-title").textContent="Which lift are you on?";$("p-note").textContent="Your timer follows this list, 3 sets each. Tap one to jump to it.";$("p-q").hidden=true;
+  $("p-list").replaceChildren(...plan[d].map(l=>{const o=info(l);return el("button",{className:"item",onclick:()=>{p.l=l;p.n=1;p.done=false;p.did=p.did.filter(x=>x!==l);if(!end)went=false;keepAt();$("picker").close();timerSpot()}},el("span",{className:"grow",textContent:o.name}),el("small",{textContent:(p.did.includes(l)?"Done · ":p.l===l&&!p.done?"Now · ":"")+"rest "+fmt(o.rest)}))}));
+  $("picker").showModal();$("p-title").focus();
+};
+for(const d of ["w","l","h","t"])$("d-"+d).onclick=()=>{day=d;if(!end)went=false;openLift=null;open=null;editing=false;draw()};
+if(end)stayAwake(true);
 function show(msg){$("status").textContent=msg;$("save").disabled=false;draw()}
 (async()=>{
   sessions=read(KEY);draw();
