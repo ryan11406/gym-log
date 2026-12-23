@@ -1,5 +1,7 @@
 # Gym log
 
-A Home Screen web app: last weights for each lift, an exercise library, an animated form guide with bench angles, editable history, weight trends, and a rest timer. Hosted on GitHub Pages.
+A Home Screen web app, hosted on GitHub Pages: last weights for each lift, an exercise library, an animated form guide with bench angles, editable history, weight trends, and a rest timer that follows the workout.
 
-Weights are saved only in the browser on your phone. No personal data belongs in this repo.
+- `exercises.js`: the exercise list. `form.js`: the animations. `app.js`: screens and timer.
+- After changing any file, raise the number in `sw.js`, or phones keep the old copy.
+- Weights are saved only in the browser on your phone. No personal data belongs in this repo.
