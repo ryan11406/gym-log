@@ -88,10 +88,10 @@ function drawWorkout(){
     editing?"":saveBox());
 }
 function saveBox(){
-  const dirty=!!drafts[id()],saved=!!sessions[id()];
+  const dirty=!!drafts[id()],saved=!!sessions[id()],counted=Object.values(dayState(day).c).some(n=>n>0);
   return el("div",{id:"savebox"},
     saved&&!dirty?el("p",{textContent:"Today's workout is saved."}):el("button",{className:"btn main",id:"save",textContent:saved?"Save changes":"Save workout",onclick:saveToday}),
-    dirty&&el("button",{className:"text",id:"discard",textContent:"Discard changes",onclick:()=>{const k=id(),was=drafts[k];delete drafts[k];put(DRAFT,drafts);draw();toast("Changes discarded",()=>{drafts[k]=was;put(DRAFT,drafts);draw()})}}),
+    (dirty||counted&&!saved)&&el("button",{className:"text",id:"discard",textContent:"Discard changes",onclick:()=>{const k=id(),was=drafts[k],back=clearSets(day);delete drafts[k];put(DRAFT,drafts);draw();toast("Changes discarded",()=>{if(was)drafts[k]=was;put(DRAFT,drafts);back();draw()})}}),
     !(saved&&!dirty)&&el("p",{textContent:"Skipped a lift? Clear its weight first."}));
 }
 const plates=n=>el("span",{className:"plates",role:"img",ariaLabel:n+" of "+SETS+" sets done"},Array.from({length:SETS},(_,i)=>el("i",{className:i<n?"on":""})));
@@ -137,6 +137,7 @@ function details(l,o,v){
     el("div",{className:"opts"},
       el("div",{className:"small"},el("button",{textContent:"−",ariaLabel:"15 seconds less rest",onclick:()=>setRest(-15)}),el("span",{textContent:"Rest "+fmt(o.rest)}),el("button",{textContent:"+",ariaLabel:"15 seconds more rest",onclick:()=>setRest(15)})),
       el("button",{className:"btn grow",id:"form",ariaExpanded:String(formOn),textContent:formOn?"Hide":FORM[l]?"Form":"Tip",onclick:()=>{formOn=!formOn;clockT=calm?1600:0;playing=!calm;draw();$("form").focus({preventScroll:true})}})),
+    count(day,l)>0&&el("button",{className:"text",id:"resetsets",textContent:"Reset set count",onclick:()=>{const d=day,s=dayState(d),n=s.c[l];s.c[l]=0;s.l=l;went=false;put(AT,at);draw();toast(o.name+" set count reset",()=>{s.c[l]=n;put(AT,at);draw()})}}),
     formOn&&formPanel(l,o));
 }
 // Three boxes, one per set. Tap one, pick a number; it moves to the next empty box by itself.
@@ -298,7 +299,7 @@ function editor(){
     if(k2!==o.k)persist(o.k,null);
     delete drafts[k2];put(DRAFT,drafts);close(k2);toast("Workout updated",()=>{if(k2!==o.k)persist(k2,null);persist(o.k,was);draw()});
   };
-  const del=()=>{if(!persist(o.k,null))return toast("Couldn't delete. Try again.");delete drafts[o.k];put(DRAFT,drafts);close(null);toast("Workout deleted",()=>{persist(o.k,was);draw()})};
+  const del=()=>{if(!persist(o.k,null))return toast("Couldn't delete. Try again.");delete drafts[o.k];put(DRAFT,drafts);const back=o.k===id(o.day)?clearSets(o.day):()=>{};close(null);toast("Workout deleted",()=>{persist(o.k,was);back();draw()})};
   return el("div",{className:"lift"},el("div",{className:"open",style:"padding-top:16px"},
     el("label",{className:"edit",htmlFor:"h-date"},el("b",{textContent:DAYS[o.day]?.name||"Workout"}),date),
     Object.keys(o.lifts).map(l=>{const {name,unit}=info(l),inp=el("input",{id:"h-"+l,inputMode:"decimal",value:o.lifts[l],placeholder:unit.split(" ")[0],ariaLabel:name+", "+unit,oninput:()=>{o.lifts[l]=inp.value}});
@@ -378,6 +379,13 @@ let at=read(AT),end=0,went=false,audio=null,awake=null;
 if(at.date!==today())at={date:today()};
 if(at.end)end=at.end;
 function dayState(d){if(at.date!==today())at={date:today(),end:at.end,len:at.len,from:at.from,day:at.day,lift:at.lift};return at[d]=at[d]||{c:{}}}
+// Forget the sets counted for a day, and stop a rest that belongs to it. Returns a way to bring the count back.
+function clearSets(d){
+  const was=JSON.stringify(dayState(d));at[d]={c:{}};
+  if(end&&at.day===d){end=0;at.end=0;stayAwake(false)}
+  went=false;put(AT,at);
+  return ()=>{at[d]=JSON.parse(was);put(AT,at)};
+}
 const count=(d,l)=>dayState(d).c[l]||0;
 const undone=(d,from)=>{const a=plan[d],i=a.indexOf(from),ok=l=>l!==from&&count(d,l)<SETS;return a.slice(i+1).find(ok)||a.find(ok)};
 function current(d){const s=dayState(d);if(!plan[d].includes(s.l))s.l=plan[d].find(l=>count(d,l)<SETS)||null;return s.l}
