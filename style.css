@@ -120,8 +120,17 @@ dialog h2{font:700 28px/1.1 var(--num)}dialog h2:focus{outline:none}
 .item small{color:var(--mute);font-weight:400;font-size:15px}
 #sheet{height:fit-content;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 #s-list{overflow-y:auto;min-height:0}
-.tick{width:28px;height:28px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center;font-size:16px;line-height:1;flex:none}
-[aria-pressed=true] .tick{background:var(--go);border-color:var(--go);color:var(--card)}
+.sitem{padding:12px 0;border-bottom:1px solid var(--line)}
+.sitem b{font-size:17px;font-weight:600}.sitem .reps{margin-top:8px}
+.boxes{display:flex;align-items:center;gap:8px}
+.boxes>span{width:44px}
+.boxes button{flex:1;min-height:48px;border-radius:12px;background:var(--well);font:700 22px var(--num);border:2px solid transparent}
+.boxes [aria-expanded=true]{border-color:var(--acc)}
+.boxes .all8{flex:1.4;background:var(--soft);color:var(--acc);font:600 16px var(--body)}
+.pad8{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:8px}
+.pad8 button{min-height:44px;border-radius:10px;background:var(--well);font:600 16px var(--body)}
+.pad8 button:last-child{font-size:13px}.pad8 .sel{background:var(--acc);color:var(--on)}
+.nums b small{font-weight:400;color:var(--mute);font-size:15px}
 
 /* Going up, warm-up */
 .try{color:var(--acc)!important;font-weight:600!important}
@@ -144,7 +153,7 @@ select{min-height:48px;border:0;border-radius:12px;background:var(--well);color:
 .cell.today:not(.w):not(.l){color:var(--ink);font-weight:600;background:var(--well)}
 .key{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:15px;color:var(--mute)}
 .dotw,.dotl{width:14px;height:14px;border-radius:50%;border:3px solid var(--acc)}.dotw{background:var(--acc)}.dotl{margin-left:10px}
-.cal+.month{margin-top:20px}
+.cal+.trend{margin-top:12px}
 .backup{margin-top:24px;display:flex;flex-direction:column;gap:10px}.backup b{font-size:18px;font-weight:600}
 .empty+.backup{margin-top:12px}
 .due{color:var(--ink)}

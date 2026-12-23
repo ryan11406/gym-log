@@ -27,8 +27,8 @@
   <div id="timer" hidden><div class="tin" id="tin"></div></div>
   <nav aria-label="Sections">
     <button data-tab="workout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6.5 7v10M17.5 7v10M21 10v4M6.5 12h11"/></svg>Workout</button>
-    <button data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10.5h16M8.5 3v4M15.5 3v4"/></svg>History</button>
     <button data-tab="trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5.5-6 4 3.5L20 7M15 7h5v5"/></svg>Trends</button>
+    <button data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10.5h16M8.5 3v4M15.5 3v4"/></svg>History</button>
   </nav>
 </footer>
 <dialog id="picker" aria-labelledby="p-title">
@@ -37,10 +37,10 @@
   <div id="p-list"></div>
 </dialog>
 <dialog id="sheet" aria-labelledby="s-title">
-  <h2 id="s-title" tabindex="-1">Got all your 8s?</h2>
+  <h2 id="s-title" tabindex="-1">How many reps?</h2>
   <p id="s-note" class="mute"></p>
   <div id="s-list"></div>
-  <div class="row"><button id="s-all" class="btn grow">All of them</button><button id="s-done" class="btn main grow">Done</button></div>
+  <div class="row"><button id="s-skip" class="btn grow">Skip</button><button id="s-done" class="btn main grow">Save reps</button></div>
 </dialog>
 <script src="exercises.js"></script>
 <script src="form.js"></script>

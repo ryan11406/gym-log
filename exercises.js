@@ -1,7 +1,7 @@
 // EXERCISES. id: [name, unit, rest in seconds, bench angle or null, tip]. The 12 in MINE are the ones with an animation in FORM.
 const MINE={
- chest:["Dumbbell chest press","lb each",120],row:["Rows","lb",120],pulldown:["Lat pulldown","lb",120],shoulder:["Shoulder press","lb",120],pushdown:["Tricep pushdown","lb",90],curl:["Dumbbell curls","lb each",90],forearm:["Forearm curls","lb",60],
- legext:["Leg extension","lb",90],hamcurl:["Hamstring curl","lb",90],legpress:["Leg press","lb",120],calf:["Calf press","lb",60],incline:["Incline dumbbell press","lb each",120]};
+ chest:["Dumbbell chest press","lb each",120],row:["Rows","lb",120],pulldown:["Lat pulldown","lb",120],shoulder:["Shoulder press","lb",120],pushdown:["Tricep pushdown","lb",90],curl:["Dumbbell curls","lb each",90],forearm:["Forearm curls","lb",90],
+ legext:["Leg extension","lb",90],hamcurl:["Hamstring curl","lb",90],legpress:["Leg press","lb",120],calf:["Calf press","lb",90],incline:["Incline dumbbell press","lb each",120]};
 const LIBRARY={
  Chest:{
   bbbench:["Barbell bench press","lb",120,0,"Lower the bar to mid-chest with your shoulder blades pinned back. Use a spotter or safety bars when it's heavy."],
@@ -13,7 +13,7 @@ const LIBRARY={
   cablefly:["Cable fly","lb each",90,null,"Bring your hands together like you're hugging a barrel."],
   pecdeck:["Pec deck","lb",90,null,"Set the seat so your elbows sit at chest height."],
   dips:["Dips","lb added",120,null,"Lean forward a little and stop when your upper arms are about level. Enter 0 for bodyweight."],
-  pushups:["Push-ups","reps",60,null,"Keep a straight line from head to heels."]},
+  pushups:["Push-ups","reps",90,null,"Keep a straight line from head to heels."]},
  Back:{
   dbrow:["One-arm dumbbell row","lb each",90,0,"Put one hand and knee on the bench and pull toward your hip."],
   csrow:["Chest-supported dumbbell row","lb each",90,35,"Lie face down on the bench and pull your elbows back without lifting your chest."],
@@ -26,28 +26,28 @@ const LIBRARY={
   strarm:["Straight-arm pulldown","lb",90,null,"Keep your arms nearly straight and sweep the bar to your thighs. Good for learning to feel your lats."],
   backext:["Back extension","lb added",90,null,"Hinge at your hips and stop when your body is straight."],
   deadlift:["Deadlift","lb",180,null,"Keep the bar close and your back flat, and push the floor away."],
-  shrug:["Dumbbell shrug","lb each",60,null,"Lift straight up toward your ears without rolling your shoulders."]},
+  shrug:["Dumbbell shrug","lb each",90,null,"Lift straight up toward your ears without rolling your shoulders."]},
  Shoulders:{
-  lateral:["Lateral raise","lb each",60,null,"Lead with your elbows and stop at shoulder height."],
-  cablelat:["Cable lateral raise","lb",60,null,"Stand side-on to the cable and raise to shoulder height."],
-  frontraise:["Front raise","lb each",60,null,"Raise to shoulder height without leaning back."],
-  reardelt:["Rear delt machine","lb",60,null,"Open your arms wide with a soft elbow bend."],
-  rearraise:["Chest-supported rear delt raise","lb each",60,30,"Lie face down and lift out to the sides. Go light."],
-  facepull:["Face pull","lb",60,null,"Pull the rope toward your forehead with your elbows high."],
+  lateral:["Lateral raise","lb each",90,null,"Lead with your elbows and stop at shoulder height."],
+  cablelat:["Cable lateral raise","lb",90,null,"Stand side-on to the cable and raise to shoulder height."],
+  frontraise:["Front raise","lb each",90,null,"Raise to shoulder height without leaning back."],
+  reardelt:["Rear delt machine","lb",90,null,"Open your arms wide with a soft elbow bend."],
+  rearraise:["Chest-supported rear delt raise","lb each",90,30,"Lie face down and lift out to the sides. Go light."],
+  facepull:["Face pull","lb",90,null,"Pull the rope toward your forehead with your elbows high."],
   arnold:["Arnold press","lb each",120,80,"Start with palms facing you and turn them forward as you press."],
   ohp:["Barbell overhead press","lb",120,null,"Squeeze your glutes and move your head back as the bar passes."],
   machsh:["Machine shoulder press","lb",120,null,"Set the seat so the handles start near shoulder height."]},
  Arms:{
-  hammer:["Hammer curl","lb each",60,null,"Keep your palms facing each other and your elbows still."],
-  inccurl:["Incline dumbbell curl","lb each",90,60,"Let your arms hang straight down and keep your elbows back."],
-  cablecurl:["Cable curl","lb",60,null,"Keep your elbows by your sides all the way through."],
+  hammer:["Hammer curl","lb each",90,null,"Keep your palms facing each other and your elbows still."],
+  inccurl:["Incline dumbbell curl","lb each",90,90,"Let your arms hang straight down and keep your elbows back."],
+  cablecurl:["Cable curl","lb",90,null,"Keep your elbows by your sides all the way through."],
   ezcurl:["EZ-bar curl","lb",90,null,"Use the angled grip and don't swing."],
   preacher:["Preacher curl","lb",90,null,"Keep your upper arms flat on the pad and lower slowly."],
   ohtri:["Overhead tricep extension","lb",90,80,"Keep your elbows pointing up and lower behind your head."],
   skull:["Skull crushers","lb",90,0,"Lower toward your forehead, moving only at your elbows."],
-  kick:["Tricep kickback","lb each",60,null,"Keep your upper arm level with your body and straighten your elbow."],
-  revcurl:["Reverse curl","lb",60,null,"Curl with palms facing down. Go lighter than a normal curl."],
-  wristext:["Reverse wrist curl","lb",60,null,"Rest your forearms on your thighs, palms down, and lift your knuckles."]},
+  kick:["Tricep kickback","lb each",90,null,"Keep your upper arm level with your body and straighten your elbow."],
+  revcurl:["Reverse curl","lb",90,null,"Curl with palms facing down. Go lighter than a normal curl."],
+  wristext:["Reverse wrist curl","lb",90,null,"Rest your forearms on your thighs, palms down, and lift your knuckles."]},
  Legs:{
   squat:["Barbell squat","lb",180,null,"Keep your knees in line with your toes and your whole foot down. Set the safety bars."],
   goblet:["Goblet squat","lb",120,null,"Hold one dumbbell at your chest and sit down between your knees."],
@@ -60,10 +60,10 @@ const LIBRARY={
   stepup:["Step-ups","lb each",90,null,"Push through the top foot, not off the floor."],
   hipthrust:["Hip thrust","lb",120,null,"Rest your upper back on a bench, tuck your chin and squeeze at the top."],
   lyingcurl:["Lying leg curl","lb",90,null,"Keep your hips pressed into the pad."],
-  hipabd:["Hip abduction machine","lb",60,null,"Push your knees out, pause, and return slowly."],
-  hipadd:["Hip adduction machine","lb",60,null,"Squeeze your knees together and open slowly."],
-  standcalf:["Standing calf raise","lb",60,null,"Get a full stretch at the bottom and pause at the top."],
-  seatcalf:["Seated calf raise","lb",60,null,"Rest the pad just above your knees and use the full range."]},
+  hipabd:["Hip abduction machine","lb",90,null,"Push your knees out, pause, and return slowly."],
+  hipadd:["Hip adduction machine","lb",90,null,"Squeeze your knees together and open slowly."],
+  standcalf:["Standing calf raise","lb",90,null,"Get a full stretch at the bottom and pause at the top."],
+  seatcalf:["Seated calf raise","lb",90,null,"Rest the pad just above your knees and use the full range."]},
  Core:{
   plank:["Plank","sec",60,null,"Squeeze your glutes and don't let your hips sag."],
   cablecrunch:["Cable crunch","lb",60,null,"Curl your ribs toward your hips instead of sitting back."],
