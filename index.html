@@ -17,7 +17,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10131a;--card:#1a1f2a;--ink:#eef1f7;--mute:#a3adc0;--line:#2e3545;--acc:#7b9dff;--on:#0c1020;--go:#5fd393;--bad:#ff9b92;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#10131a;--card:#1a1f2a;--ink:#eef1f7;--mute:#a3adc0;--line:#2e3545;--acc:#7b9dff;--on:#0c1020;--go:#5fd393;--bad:#ff9b92;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px 190px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;padding:calc(30px + env(safe-area-inset-top)) 16px 190px}
 main{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:12px}
 h1,h2,.big{font-family:"Barlow Condensed",system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
 h1{font-size:34px}h2{font-size:22px}
@@ -57,6 +57,8 @@ article.col{flex-direction:column;align-items:stretch;gap:10px}
 article ul{list-style:none;margin:6px 0 0;padding:8px 0 0;border-top:1px solid var(--line);flex:1 0 100%}
 article li{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-variant-numeric:tabular-nums}
 input[type=date]{width:auto;flex:1;padding:0 10px;font-size:17px}
+footer.off{background:none;border:0;padding:0 0 env(safe-area-inset-bottom)}
+#lockbox{display:flex;flex-direction:column;gap:12px}
 #toast{position:absolute;left:16px;right:16px;bottom:calc(100% + 10px);max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;min-height:52px}
 #toast button{background:none;border-color:currentColor;padding:0 16px}
 dialog{width:min(520px,100%);max-width:100%;height:88%;max-height:88%;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;background:var(--card);color:var(--ink);padding:16px 16px 0;flex-direction:column;gap:10px}
@@ -87,8 +89,8 @@ footer>#timer{max-width:520px;margin:auto;display:flex;flex-direction:column;gap
   <div id="lifts" style="display:flex;flex-direction:column;gap:8px"></div>
   <div class="row" id="tools"><button class="grow" id="add">+ Add exercise</button><button class="pad16" id="edit" aria-pressed="false">Edit list</button></div>
   <div id="savebox"><button id="save" disabled>Save workout</button><div class="row"><p id="saved" class="grow" role="status"></p><button id="discard" class="pad16" hidden>Discard changes</button></div></div>
-  <label class="opt" for="lockon"><input type="checkbox" id="lockon"><span><strong>Lock screen timer</strong><br>Puts rest in your lock screen's media controls and chimes in your headphones. Pauses your music.</span></label>
-  <p id="lockhelp" hidden>On the lock screen: ⏭ starts a rest, ⏮ switches between 1:00, 1:30 and 2:00, and pause stops it. Start the first rest here.</p>
+  <div id="lockbox"><label class="opt" for="lockon"><input type="checkbox" id="lockon"><span><strong>Lock screen timer</strong><br>Puts rest in your lock screen's media controls and chimes in your headphones. Pauses your music.</span></label>
+  <p id="lockhelp" hidden>On the lock screen: ⏭︎ starts a rest, ⏮︎ switches between 1:00, 1:30 and 2:00, and pause stops it. Start the first rest here.</p></div>
 </main>
 <dialog id="picker" aria-labelledby="p-title"><div class="row"><h2 class="grow" id="p-title" tabindex="-1"></h2><button id="p-close" class="pad16">Close</button></div><p id="p-note"></p><input id="p-q" type="search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off"><div id="p-list"></div></dialog>
 <footer><div id="toast" role="status" hidden></div><div id="timer">
@@ -212,11 +214,13 @@ function keep(l,v){
   (drafts[k]=drafts[k]||{})[l]=v;put(DRAFT,drafts);unsaved();
 }
 function unsaved(){const d=!!drafts[id()];$("saved").textContent=d?"Not saved yet":"";$("discard").hidden=!d}
+// The timer belongs to the lifting tabs. Elsewhere it shows only while a rest is running.
+function timerSpot(){const off=(day==="h"||day==="t")&&!end;$("timer").hidden=off;document.querySelector("footer").className=off?"off":""}
 function draw(){
   const h=day==="h",t=day==="t";
   for(const d of ["w","l","h","t"])$("d-"+d).setAttribute("aria-pressed",d===day);
   $("cardio").textContent=h?(Object.keys(sessions).length?"Tap Edit to fix a weight or date, or to delete a workout.":"No workouts saved yet. Once you save one, you can fix or delete it here."):CARDIO[day]||"";
-  $("tools").hidden=$("savebox").hidden=h||t;
+  $("tools").hidden=$("savebox").hidden=$("lockbox").hidden=h||t;timerSpot();
   if(t){trends();return}
   if(h){$("lifts").replaceChildren(...Object.entries(sessions).sort((a,b)=>b[0].localeCompare(a[0])).map(([k,s])=>open&&open.k===k?editor():past(k,s)));return}
   $("edit").textContent=editing?"Done":"Edit list";$("edit").setAttribute("aria-pressed",editing);
@@ -455,7 +459,7 @@ function toggle(lid){openLift=openLift===lid?null:lid;clockT=0;playing=!calm;dra
 let end=0,len=90,audio=null;
 const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
 function start(s){
-  len=s;end=Date.now()+s*1000;
+  len=s;end=Date.now()+s*1000;timerSpot();
   if(!lockOn)try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
   if(lockOn)lockStart(s);
   tick();
@@ -498,7 +502,7 @@ function tick(){
 }
 setInterval(tick,250);
 document.addEventListener("visibilitychange",tick);
-function stop(){end=0;if(track){track.pause();lockInfo("Rest "+fmt(len),"paused")}$("clock").textContent=fmt(len);$("tmsg").textContent="Tap a time to rest";$("timer").className=""}
+function stop(){end=0;timerSpot();if(track){track.pause();lockInfo("Rest "+fmt(len),"paused")}$("clock").textContent=fmt(len);$("tmsg").textContent="Tap a time to rest";$("timer").className=""}
 $("stop").onclick=stop;
 $("lockon").checked=lockOn;$("lockhelp").hidden=!lockOn;
 $("lockon").onchange=()=>{lockOn=$("lockon").checked;$("lockhelp").hidden=!lockOn;try{localStorage.setItem("gymlog-lock",lockOn?"1":"0")}catch(e){}if(!lockOn)stop()};
