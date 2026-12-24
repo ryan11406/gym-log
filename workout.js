@@ -34,7 +34,7 @@ function disc(n,o){
   b.setAttribute("aria-expanded",!!o.sel);return b;
 }
 // 1 to 12, or 2 to 20 for lifts with a higher range.
-const keys=(sel,pick,l)=>el("div",{className:"keys"},(RANGE[l]?Array.from({length:19},(_,i)=>i+2):Array.from({length:12},(_,i)=>i+1)).concat(0).map(n=>{const b=el("button",{className:sel===n?"sel":"",textContent:n||"Skipped",onclick:()=>pick(n)});return b}));
+const keys=(sel,pick,g)=>el("div",{className:"keys"},(g?Array.from({length:19},(_,i)=>i+2):Array.from({length:12},(_,i)=>i+1)).concat(0).map(n=>{const b=el("button",{className:sel===n?"sel":"",textContent:n||"Skipped",onclick:()=>pick(n)});return b}));
 const mini=(n,reps,top)=>el("span",{className:"minis",role:"img",ariaLabel:n+" of "+SETS+" sets done"},Array.from({length:SETS},(_,i)=>el("i",{className:i<n?(reps?.[i]>=top?"win":"on"):""})));
 
 /* ---------- The list ---------- */
@@ -123,7 +123,7 @@ function card(l,o){
   input.onkeydown=e=>{if(e.key==="Enter")input.blur()};
   input.onblur=()=>{if(openLift===l&&!isSaved()&&count(day,l)<SETS)drawTimer()};
   const small=()=>stepFor(l,(num(input.value)||0)-.1),big=()=>stepFor(l,num(input.value)||0);
-  const bump=n=>{note();input.value=round(Math.max(0,(num(input.value)||0)+n));setValue(l,input.value);mark()};
+  const bump=n=>{note();input.value=plus(l,num(input.value)||0,n);setValue(l,input.value);mark()};
   const less=hold(el("button",{id:"less-"+l}),()=>bump(-small())),more=hold(el("button",{id:"more5-"+l}),()=>bump(big()));
   const label=()=>{less.textContent="−"+small();more.textContent="+"+big();less.ariaLabel=o.name+" minus "+small();more.ariaLabel=o.name+" plus "+big();
     const own=ownW(l),free=own.map((x,i)=>x==null?i:-1).filter(i=>i>=0);unit.textContent=o.unit+(free.length<SETS?", "+whichSets(free):"")};
@@ -136,14 +136,14 @@ function card(l,o){
       const a=ownW(l);to.forEach(j=>a[j]=v);const b=setOwn(l,num(value(l)),a);
       steady(()=>{input.value=b??"";label();name();for(let j=0;j<SETS;j++)$("plt-"+l+"-"+j).replaceWith(plate(j,repsOf(l)||[],on));$("lift-"+l).querySelector(".line").replaceWith(liftRow(l).querySelector(".line"));$("keep-"+l)?.remove();$("save")?.replaceWith(savePill());drawTimer()});
     };
-    const cur=()=>num(inp.value)||0,step=s=>stepFor(l,cur()+(s<0?-.1:0)),btn=s=>hold(el("button",{id:"sw"+(s<0?"-less-":"-more-")+l}),()=>{inp.value=round(Math.max(0,cur()+s*step(s)));apply(num(inp.value))}),lo=btn(-1),hi=btn(1);
+    const cur=()=>num(inp.value)||0,step=s=>stepFor(l,cur()+(s<0?-.1:0)),btn=s=>hold(el("button",{id:"sw"+(s<0?"-less-":"-more-")+l}),()=>{inp.value=plus(l,cur(),s*step(s));apply(num(inp.value))}),lo=btn(-1),hi=btn(1);
     const name=()=>{lo.textContent="−"+step(-1);hi.textContent="+"+step(1);lo.ariaLabel="Set "+(i+1)+" minus "+step(-1);hi.ariaLabel="Set "+(i+1)+" plus "+step(1)};name();
     inp.oninput=()=>{const v=num(inp.value);if(v!=null)apply(v)};inp.onfocus=()=>inp.select();inp.onkeydown=e=>{if(e.key==="Enter")inp.blur()};
     return el("div",{className:"step one"},lo,el("label",{},inp,el("span",{textContent:o.unit+", "+whichSets(to)})),hi);
   };
   const rest=()=>{
     const p=prev(l),a=advice(l),tryIt=a&&num(input.value)===p.w&&!mixed(l)&&!sessions[id()],reps=repsOf(l)||[],on=padAt?.startsWith(l+":")?+padAt.split(":")[1]:-1;
-    const top=topFor(l,num(input.value)),g=RANGE[l];
+    const now=num(input.value),top=topFor(l,now),g=rangeFor(l,now);
     const set=(i,n)=>{
       const x=Array.from({length:SETS},(_,j)=>reps[j]??null);x[i]=n;setReps(l,x);
       const nx=x.indexOf(null);padAt=nx<0?null:l+":"+nx;
@@ -156,13 +156,13 @@ function card(l,o){
       keep&&el("button",{className:"btn goup",id:"keep-"+l,onclick:()=>{mine.forEach(i=>own[i]=from);bumped=null;input.value=setOwn(l,num(input.value),own)??"";mark()}},el("b",{textContent:"Keep "+whichSets(mine)+" at "+from}),el("small",{textContent:"Only the sets you have left change to "+num(input.value)+"."})),
       plan.note[l]&&el("button",{className:"note",id:"note-"+l,textContent:plan.note[l],ariaLabel:"Your note: "+plan.note[l]+". Edit",onclick:()=>openOptions(l)}),
       tryIt&&el("button",{className:"btn goup",id:"goup",onclick:()=>{input.value=a.to;setValue(l,a.to);mark()}},el("b",{textContent:a.btn}),el("small",{textContent:a.why})),
-      g&&!tryIt&&el("p",{className:"mute",id:"aim",textContent:!p?"Aim for "+g.low+"–"+g.top+" reps. Start around 5 lb.":top>g.top?"Get all "+top+"s before going up again.":"Aim for "+g.low+"–"+g.top+" reps. All "+g.top+"s means go up."}),
+      g&&!tryIt&&el("p",{className:"mute",id:"aim",textContent:g.max?(p?.w===now&&isFull(p.r,g.top)?"All "+g.top+"s at the machine's max. Try one side at a time, or lower it slower.":"That's this machine's max, so add reps instead, up to "+g.top+"."):g.slow&&now&&top===g.top?"The next weight is "+plus(l,now,stepFor(l,now))+", so get all "+g.top+"s first.":g.slow&&!now?"Aim for "+g.low+"–"+g.top+" reps.":!p?"Aim for "+g.low+"–"+g.top+" reps. Start around 5 lb.":top>g.top?"Get all "+top+"s before going up again.":"Aim for "+g.low+"–"+g.top+" reps. All "+g.top+"s means go up."}),
       el("div",{className:"sets"},
         counted(o)&&Array.from({length:SETS},(_,i)=>plate(i,reps,on)),
         counted(o)&&!entered(reps)&&el("button",{className:"text",id:"all8-"+l,textContent:"All "+top+"s",ariaLabel:"All sets "+top+" reps",onclick:()=>{padAt=null;setReps(l,Array(SETS).fill(top));if(!end&&current(day)===l)point(day,undone(day,l)||null);mark()}}),
         el("span",{className:"grow"}),el("button",{className:"btn",id:"form",textContent:FORM[l]?"Form":"Tip",onclick:()=>openForm(l)})),
       on>=0&&setStep(on,on),
-      on>=0&&keys(reps[on],n=>set(on,n),l),
+      on>=0&&keys(reps[on],n=>set(on,n),rangeFor(l,setW(l,on))),
       resetOne(l,o));
   };
   return el("div",{className:"card"},el("div",{className:"step"},less,el("label",{},input,unit),more),rest());
@@ -205,6 +205,7 @@ function openOptions(l){
     el("label",{className:"field tall"},el("b",{textContent:"Note"}),text("o-note",plan.note[l]||"",80,"Seat 4, pin 3",v=>{if(v)plan.note[l]=v;else delete plan.note[l]})),
     field("Rest",el("div",{className:"small"},el("button",{textContent:"−",ariaLabel:"15 seconds less rest",onclick:()=>setRest(-15)}),restSay,el("button",{textContent:"+",ariaLabel:"15 seconds more rest",onclick:()=>setRest(15)}))),
     counted(o)&&field("Weight goes up by",pickOne("o-step",[["","Auto"],...STEPS.map(n=>[n,n+" lb"])],plan.step[l]||"",v=>{if(v)plan.step[l]=+v;else delete plan.step[l]})),
+    counted(o)&&!helped(o)&&field("Heaviest setting",el("input",{id:"o-max",className:"short",inputMode:"decimal",value:plan.max[l]||"",placeholder:"None",ariaLabel:"Heaviest setting in lb",autocomplete:"off",enterKeyHint:"done",oninput:e=>{const n=num(e.target.value);if(n>0&&n<=2000)plan.max[l]=n;else delete plan.max[l];save()},onkeydown:e=>{if(e.key==="Enter")e.target.blur()}}),"If the machine runs out of weight"),
     own&&field("Weight is",pickOne("o-unit",[["lb","Total lb"],["lb each","lb in each hand"]],own[1],v=>{own[1]=v})),
     own&&field("Main muscle",pickOne("o-muscle",[["","Choose"],...MUSCLE_ORDER.map(m=>[m,m])],plan.muscle[l]||"",v=>{if(v)plan.muscle[l]=v;else delete plan.muscle[l]}),"Counts toward your weekly sets"),
     plan[day].includes(l)&&el("button",{className:"text bad wide",id:"o-remove",textContent:"Remove from "+DAYS[day].name.toLowerCase(),onclick:()=>{closeSheet();removeLift(l)}})
@@ -249,22 +250,22 @@ function paintDock(){
   if(!r)dock.replaceChildren(...(open?[el("p",{className:"mute",textContent:"Tap any set that was different. Grey numbers count too."})]:[]));
   else if(how==="w"){
     // Grey numbers and colours can depend on the weight, so they follow it as it changes.
-    const i=L.sel[0],shown=()=>{$("what-"+i).querySelector("strong").textContent=rowSay(r);if(RANGE[r.l])r.reps.forEach((n,j)=>$("p-"+i+"-"+j)?.replaceWith(logDisc(r,i,j)))};
+    const i=L.sel[0],shown=()=>{$("what-"+i).querySelector("strong").textContent=rowSay(r);if(r.reps)r.reps.forEach((n,j)=>$("p-"+i+"-"+j)?.replaceWith(logDisc(r,i,j)))};
     const inp=el("input",{id:"dock-w",inputMode:"decimal",value:r.w,ariaLabel:logName(r)+", "+logUnit(r),enterKeyHint:"done",autocomplete:"off",onfocus:()=>inp.select(),onkeydown:e=>{if(e.key==="Enter")inp.blur()},oninput:()=>{const w=num(inp.value);if(w==null)return;r.w=w;keepRow(r);shown()}});
-    const by=s=>r.cardio?5:stepFor(r.l,(r.w||0)+(s<0?-.1:0)),b=s=>{const x=hold(el("button",{id:"dock"+s}),()=>{r.w=round(Math.max(0,(r.w||0)+s*by(s)));inp.value=r.w;keepRow(r);shown();name()});return x},lo=b(-1),hi=b(1);
+    const by=s=>r.cardio?5:stepFor(r.l,(r.w||0)+(s<0?-.1:0)),b=s=>{const x=hold(el("button",{id:"dock"+s}),()=>{r.w=r.cardio?Math.max(0,(r.w||0)+s*5):plus(r.l,r.w||0,s*by(s));inp.value=r.w;keepRow(r);shown();name()});return x},lo=b(-1),hi=b(1);
     const name=()=>{lo.textContent="−"+by(-1);hi.textContent="+"+by(1)};name();
     const free=rowMixed(r)?r.reps.map((_,j)=>j).filter(j=>r.own[j]==null):[];
     dock.replaceChildren(el("b",{textContent:logName(r)+(free.length?", "+whichSets(free):"")}),el("div",{className:"step"},lo,el("label",{},inp,el("span",{textContent:logUnit(r)})),hi));
   }else{
     const i=L.sel[0],to=carries(how,r.reps.length,j=>r.reps[j]!=null),inp=el("input",{id:"dock-sw",inputMode:"decimal",value:rowW(r,how),ariaLabel:logName(r)+" set "+(how+1)+", "+logUnit(r),enterKeyHint:"done",autocomplete:"off"});
     const apply=v=>{const a=r.reps.map((_,j)=>r.own[j]??null);to.forEach(j=>a[j]=v);[r.w,r.own]=tidy(r.w,a);keepRow(r);steady(()=>{$("what-"+i).querySelector("strong").textContent=rowSay(r);r.reps.forEach((n,j)=>$("p-"+i+"-"+j)?.replaceWith(logDisc(r,i,j)))});name()};
-    const cur=()=>num(inp.value)||0,step=s=>stepFor(r.l,cur()+(s<0?-.1:0)),btn=s=>hold(el("button",{id:"docksw"+s}),()=>{inp.value=round(Math.max(0,cur()+s*step(s)));apply(num(inp.value))}),lo=btn(-1),hi=btn(1),name=()=>{lo.textContent="−"+step(-1);hi.textContent="+"+step(1)};name();
+    const cur=()=>num(inp.value)||0,step=s=>stepFor(r.l,cur()+(s<0?-.1:0)),btn=s=>hold(el("button",{id:"docksw"+s}),()=>{inp.value=plus(r.l,cur(),s*step(s));apply(num(inp.value))}),lo=btn(-1),hi=btn(1),name=()=>{lo.textContent="−"+step(-1);hi.textContent="+"+step(1)};name();
     inp.oninput=()=>{const v=num(inp.value);if(v!=null)apply(v)};inp.onfocus=()=>inp.select();inp.onkeydown=e=>{if(e.key==="Enter")inp.blur()};
     dock.replaceChildren(el("b",{textContent:logName(r)+", set "+(how+1)}),el("div",{className:"step one"},lo,el("label",{},inp,el("span",{textContent:logUnit(r)+", "+whichSets(to)})),hi),keys(r.reps[how],n=>{
     r.reps[how]=n;keepRow(r);
     // On to the next set, then the next lift, so you can go straight down the list.
     const i=L.sel[0],nx=L.rows.findIndex((x,j)=>j>i&&x.on&&x.reps);L.sel=how+1<r.reps.length?[i,how+1]:nx>0?[nx,0]:null;paintLog();
-  },r.l));}
+  },rangeFor(r.l,rowW(r,how))));}
   $("log-foot").replaceChildren(...[
     open&&el("button",{className:"btn",id:"log-plain",textContent:some?"Skip grey sets":"Weights only",onclick:()=>saveLog(false)}),
     el("button",{className:"btn main grow",id:"log-save",textContent:L.live&&!sessions[L.k]?"Save workout":"Save changes",onclick:()=>saveLog(L.live)})].filter(Boolean));

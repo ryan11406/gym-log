@@ -4,6 +4,7 @@ A Home Screen web app, hosted on GitHub Pages. It remembers last time's weights,
 
 - `exercises.js`: the exercise list. `form.js`: the animations. `data.js`: saved data, suggestions, backup. `workout.js`: the Workout screen and every sheet. `stats.js`: Trends and History. `timer.js`: the rest timer. `app.js`: startup, loads last.
 - Most lifts work between 5 and 8 reps. Lifts with their own range, like lateral raises at 10 to 15, are in `RANGE` in `data.js`.
+- Big jumps between weights (15 lb or more, over 10%) mean building to 12 reps first. At a machine's heaviest setting, reps build to 20. Both are set under ⋯.
 - Tap a set to give it its own weight. The heaviest set is what trends and next time's suggestion use.
 - The headphones button runs an iPhone Shortcut named "Gym rest" (Wait for the Shortcut Input, then Speak Text), because web apps are paused in the background.
 - After changing any file, raise the number in `sw.js`, or phones keep the old copy.

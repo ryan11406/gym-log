@@ -31,9 +31,11 @@ function restNow(d,l){
 const atW=(l,i,d)=>mixed(l,d)?" at "+setW(l,i,d):"";
 // One tap to log the reps for the set you just did.
 function repChips(d,l,set){
-  const o=info(l),reps=repsOf(l,d)||[];if(!counted(o)||set>=SETS)return "";
+  const o=info(l),reps=repsOf(l,d)||[],w=setW(l,set,d),g=rangeFor(l,w),top=topFor(l,w);if(!counted(o)||set>=SETS)return "";
+  // Where reps climb slowly, start the buttons just under last time's number.
+  const from=!g?4:g.slow?Math.max(1,Math.min(top-5,guess(l,w,set)-2)):top-5;
   return el("div",{className:"chips",role:"group",ariaLabel:"Reps you got on "+o.name+" set "+(set+1)},el("span",{textContent:"Set "+(set+1)+" reps"}),
-    (RANGE[l]?Array.from({length:6},(_,i)=>topFor(l,setW(l,set,d))-5+i):[4,5,6,7,8,9]).map(n=>{const b=el("button",{id:"chip-"+n,textContent:n,onclick:()=>{const a=Array.from({length:SETS},(_,i)=>reps[i]??null);a[set]=a[set]===n?null:n;padAt=null;setReps(l,a,d);steady(draw)}});b.setAttribute("aria-pressed",reps[set]===n);return b}));
+    Array.from({length:6},(_,i)=>i+from).map(n=>{const b=el("button",{id:"chip-"+n,className:n>=top?"win":"",textContent:n,onclick:()=>{const a=Array.from({length:SETS},(_,i)=>reps[i]??null);a[set]=a[set]===n?null:n;padAt=null;setReps(l,a,d);steady(draw)}});b.setAttribute("aria-pressed",reps[set]===n);return b}));
 }
 function drawTimer(){
   const on=!!end,d=on?at.day:day,l=on?at.lift:current(d),box=$("timer"),done=!on&&!l&&allDone(d);
