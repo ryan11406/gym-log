@@ -21,11 +21,11 @@ function advance(d,l,set){
   const s=dayState(d);s.c[l]=Math.min(SETS,Math.max(tapped(d,l),set+1));
   if(count(d,l)>=SETS){s.l=undone(d,l)||null;if(openLift===l&&d===day&&!typing())openLift=s.l}
 }
-// After a lift's last set you're changing stations. If the next lift uses different muscles, a minute is plenty.
+// After a lift's last set you're changing stations. If the next lift uses different muscles, 45 seconds is plenty.
 function restNow(d,l){
   const full=info(l).rest;if(count(d,l)!==SETS-1)return full;
   const nx=undone(d,l);if(!nx)return 0;
-  const a=muscles(l),b=muscles(nx);return a.length&&b.length&&!a.some(m=>b.includes(m))?Math.min(full,60):full;
+  const a=muscles(l),b=muscles(nx);return a.length&&b.length&&!a.some(m=>b.includes(m))?Math.min(full,45):full;
 }
 // Says the weight only when it changes between sets.
 const atW=(l,i,d)=>mixed(l,d)?" at "+setW(l,i,d):"";

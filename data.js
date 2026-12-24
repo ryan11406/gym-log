@@ -36,7 +36,7 @@ function addNew(){
 }
 addNew();
 const ALL=Object.assign({},MINE,...Object.values(LIBRARY));
-const info=l=>{const a=ALL[l]||plan.custom[l]||[l,"lb",90];return {name:a[0],unit:a[1],rest:plan.rest[l]||a[2],bench:FORM[l]?FORM[l].bench??null:a[3]??null,tip:a[4]}};
+const info=l=>{const a=ALL[l]||plan.custom[l]||[l,"lb",90];return {name:a[0],unit:a[1],rest:plan.rest[l]||ALL[l]?.[2]||60,bench:FORM[l]?FORM[l].bench??null:a[3]??null,tip:a[4]}};
 const benchWord=d=>d===0?"Flat bench":d<0?"Bench "+-d+"° decline":"Bench "+d+"°";
 const muscles=l=>MUSCLES[l]||(plan.muscle[l]?[plan.muscle[l]]:[]);
 const cardioFor=d=>plan.cardio[d]||DAYS[d].cardio;
