@@ -1,0 +1,301 @@
+// WORKOUT SCREEN, the save sheet, and the form guide.
+let tab="workout",day="w",openLift=null,openTrend=null,openDay=null,calMonth=null,editing=false,allDays=false;
+
+let toastT;
+function toast(msg,undo){
+  clearTimeout(toastT);
+  $("toast").replaceChildren(el("span",{className:"grow",textContent:msg}),...(undo?[el("button",{textContent:"Undo",onclick:()=>{$("toast").hidden=true;undo()}})]:[]));
+  $("toast").hidden=false;toastT=setTimeout(()=>{$("toast").hidden=true},undo?10000:5000);
+}
+// Redraw without losing which button was focused.
+function steady(fn){const a=document.activeElement?.id;fn();if(a&&(!document.activeElement||document.activeElement===document.body))$(a)?.focus({preventScroll:true})}
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches,ease=x=>x*x*(3-2*x);
+const show=(i,block="nearest")=>$(i)?.scrollIntoView({block,behavior:calm?"auto":"smooth"});
+const svgEl=(attrs)=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");for(const [k,v] of Object.entries(attrs))s.setAttribute(k,v);return s};
+// Tap once for one step, hold to keep going.
+function hold(b,fn){
+  let t,i,held=false;const stop=()=>{clearTimeout(t);clearInterval(i)};
+  b.onpointerdown=()=>{held=false;t=setTimeout(()=>{held=true;fn();i=setInterval(()=>b.isConnected?fn():stop(),130)},450)};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=stop;
+  b.onclick=()=>{if(held)held=false;else fn()};
+  return b;
+}
+
+function draw(){
+  document.querySelectorAll("[data-tab]").forEach(b=>b.dataset.tab===tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  ({workout:drawWorkout,history:drawHistory,trends:drawTrends})[tab]();
+  drawTimer();
+}
+const title=(t,sub,right)=>{$("head").replaceChildren(typeof t==="string"?el("h1",{textContent:t}):t,...(right?[right]:[]));$("sub").replaceChildren(...[sub].flat().filter(Boolean));$("sub").hidden=!sub};
+
+/* ---------- Set plates: a ring until you log it, blue for a set under 8, green for 8 or more ---------- */
+function disc(n,o){
+  const b=el("button",{className:"disc"+(n==null?(o.guess?" guess":""):n>=TARGET?" win":n?" on":" none")+(o.sel?" sel":""),id:o.id,textContent:n==null?(o.guess||""):n||"–",ariaLabel:o.label+", "+(n==null?(o.guess?o.guess+" reps unless you change it":"no reps yet"):n?n+" reps":"skipped"),onclick:o.onclick});
+  b.setAttribute("aria-expanded",!!o.sel);return b;
+}
+const keys=(sel,pick)=>el("div",{className:"keys"},Array.from({length:12},(_,i)=>i+1).concat(0).map(n=>{const b=el("button",{className:sel===n?"sel":"",textContent:n||"Skipped",onclick:()=>pick(n)});return b}));
+const mini=(n,reps)=>el("span",{className:"minis",role:"img",ariaLabel:n+" of "+SETS+" sets done"},Array.from({length:SETS},(_,i)=>el("i",{className:i<n?(reps?.[i]>=TARGET?"win":"on"):""})));
+
+/* ---------- The list ---------- */
+function savePill(){
+  if(editing)return el("button",{className:"btn pill main",id:"edit-done",textContent:"Done",onclick:()=>{editing=false;draw()}});
+  const s=isSaved();return el("button",{className:"btn pill"+(s?"":" main"),id:"save",textContent:s?"Saved":"Save",ariaLabel:s?"Saved. Open to change it":"Save workout",onclick:()=>openLog(id(),true)});
+}
+function subLine(){
+  const done=cardioOf()>0,m=cardioOf()||cardioFor(day),before=Object.values(sessions).filter(s=>s.day===day&&s.date<today()).map(s=>s.date).sort().pop();
+  if(editing)return [el("span",{className:"grow",textContent:"Cardio"}),el("div",{className:"small"},...[-5,0,5].map(n=>n?el("button",{id:"cardio"+n,textContent:n<0?"−":"+",ariaLabel:"5 minutes "+(n<0?"less":"more")+" cardio",onclick:()=>{plan.cardio[day]=Math.max(5,Math.min(180,cardioFor(day)+n));savePlan();steady(draw)}}):el("span",{textContent:cardioFor(day)+" min"})))];
+  const b=el("button",{className:"tick"+(done?" on":""),id:"cardio",onclick:()=>{setValue("c:",done?0:m);steady(draw)}},el("i",{ariaHidden:"true"}),m+" min cardio");
+  b.setAttribute("aria-pressed",done);
+  return [el("span",{className:"grow",textContent:before?"Last done "+nice(before,FULL):"First time"}),b];
+}
+function drawWorkout(){
+  title(el("div",{className:"days"},Object.keys(DAYS).map(d=>{const b=el("button",{id:"day-"+d,textContent:DAYS[d].tab,onclick:()=>{if(d===day)return;day=d;openLift=isSaved()?null:current(d);editing=false;if(!end)went=false;steady(draw)}});b.setAttribute("aria-pressed",d===day);return b})),subLine(),savePill());
+  const dirty=!!drafts[id()],tappedAny=Object.values(dayState(day).c).some(Boolean);
+  $("view").replaceChildren(...[
+    !editing&&isSaved()&&recap(),
+    el("div",{className:"lifts"},plan[day].map(liftRow)),
+    !plan[day].length&&el("p",{className:"mute",textContent:"No exercises here yet. Add your first one."}),
+    el("div",{className:"row tools"},
+      el("button",{className:"btn grow",id:"add",textContent:"Add exercise",onclick:()=>pick("Add to "+DAYS[day].name.toLowerCase(),plan[day],(l,own)=>{plan[day].push(l);savePlan();editing=false;openLift=l;draw();show("lift-"+l,"center");own?openOptions(l):toast(info(l).name+" added")})}),
+      !editing&&plan[day].length>0&&el("button",{className:"btn grow",id:"edit",textContent:"Edit list",onclick:()=>{editing=true;openLift=null;draw();scrollTo(0,0)}})),
+    !editing&&(dirty||tappedAny&&!sessions[id()])&&el("button",{className:"text wide",id:"discard",textContent:"Discard all changes",onclick:()=>{const k=id(),was=drafts[k],back=clearSets(day);delete drafts[k];put(DRAFT,drafts);draw();toast("All "+DAYS[day].tab.toLowerCase()+" changes discarded",()=>{if(was)drafts[k]=was;put(DRAFT,drafts);back();draw()})}})
+  ].filter(Boolean));
+}
+// What happened today, and what it means for next time.
+function recap(){
+  const s=sessions[id()],ups=[],more=[],next=[];
+  for(const l of order(s)){
+    const now=visits(l).filter(v=>v.k===id()).pop(),p=prev(l),a=now&&advice(l,now),n=info(l).name;if(!now)continue;
+    if(p&&better(l,now.w,p.w))ups.push(n+" "+now.w);
+    else if(p&&now.w===p.w&&p.r&&now.r&&total(now.r)>total(p.r))more.push(n);
+    if(a?.up)next.push(n+" "+a.to);
+  }
+  const due=sinceBackup()>=4;
+  return el("section",{className:"recap",id:"recap"},el("h2",{textContent:DAYS[day].name+" saved"}),
+    ups.length>0&&el("p",{},el("b",{className:"good",textContent:"Up in weight: "}),listed(ups)),
+    more.length>0&&el("p",{},el("b",{className:"good",textContent:"More reps: "}),listed(more)),
+    !ups.length&&!more.length&&el("p",{textContent:"Same as last time across the board."}),
+    next.length>0&&el("p",{},el("b",{textContent:"Go up next time: "}),listed(next)),
+    due&&el("div",{className:"row"},el("span",{className:"grow mute",textContent:many(sinceBackup(),"workout")+" not backed up"}),el("button",{className:"btn",id:"backup",textContent:"Back up",onclick:backup})));
+}
+function liftRow(l,i){
+  const o=info(l),p=prev(l),w=num(value(l)),n=count(day,l),shown=openLift===l&&!editing,box=el("div",{className:"lift"+(shown?" open":"")+(current(day)===l&&!editing&&!isSaved()?" now":""),id:"lift-"+l});
+  if(editing){
+    const move=n=>{const a=plan[day];[a[i],a[i+n]]=[a[i+n],a[i]];savePlan();steady(draw)};
+    box.append(el("div",{className:"line"},el("b",{className:"grow",textContent:o.name}),
+      el("div",{className:"small"},el("button",{id:"up-"+l,textContent:"↑",ariaLabel:"Move "+o.name+" up",disabled:!i,onclick:()=>move(-1)}),el("button",{id:"down-"+l,textContent:"↓",ariaLabel:"Move "+o.name+" down",disabled:i===plan[day].length-1,onclick:()=>move(1)})),
+      el("button",{className:"x",textContent:"✕",ariaLabel:"Remove "+o.name,onclick:()=>removeLift(l)})));
+    return box;
+  }
+  const diff=p&&w!=null?round(w-p.w):0,reps=repsOf(l),a=advice(l),hint=a&&w===p.w&&!n&&!sessions[id()];
+  const back=p&&(p.r?(p.w!==w||shown?p.w+" × ":"")+sayReps(p.r)+" last time":(p.w!==w||shown?p.w+" on ":"Last on ")+nice(p.d));
+  const say=reps&&!shown?sayReps(reps):diff&&!shown?(diff>0?"Up ":"Down ")+Math.abs(diff)+" from last time":hint&&!shown?a.row:back||"First time";
+  box.append(el("div",{className:"top"},
+    el("button",{className:"line",id:"line-"+l,ariaExpanded:String(shown),onclick:()=>{openLift=shown?null:l;if(!end&&openLift){point(day,l);went=false}steady(draw);if(openLift)show("lift-"+l)}},
+      el("span",{className:"grow"},el("b",{textContent:o.name}),el("small",{className:shown||reps?"":diff&&better(l,w,p.w)?"good":hint?"try":""},n&&!shown?mini(n,reps):"",say)),
+      !shown&&(w==null?el("span",{className:"val none",textContent:p?"Skipped":"Add"}):el("span",{className:"val"},String(w),el("small",{textContent:o.unit})))),
+    shown&&el("button",{className:"dots",id:"opt-"+l,textContent:"⋯",ariaLabel:o.name+" options",onclick:()=>openOptions(l)})));
+  if(shown)box.append(card(l,o));
+  return box;
+}
+function removeLift(l){const d=day,was=[...plan[d]];plan[d]=was.filter(x=>x!==l);if(openLift===l)openLift=null;savePlan();draw();toast(info(l).name+" removed. Its history is kept.",()=>{plan[d]=was;savePlan();draw()})}
+
+/* ---------- The open lift ---------- */
+let padAt=null;   // which set's number pad is open: "lift:set"
+function card(l,o){
+  const input=el("input",{id:"w-"+l,inputMode:"decimal",value:value(l),placeholder:"0",ariaLabel:o.name+", "+o.unit,enterKeyHint:"done",autocomplete:"off"});
+  // Refresh everything around the box, never the box itself, so the keyboard stays put.
+  const mark=()=>steady(()=>{
+    const box=$("lift-"+l);if(!box||openLift!==l)return;
+    box.querySelector(".line").replaceWith(liftRow(l).querySelector(".line"));$("more-"+l).replaceWith(rest());
+    label();$("save")?.replaceWith(savePill());drawTimer();
+  });
+  input.oninput=()=>{setValue(l,input.value);mark()};
+  input.onfocus=()=>input.select();
+  input.onkeydown=e=>{if(e.key==="Enter")input.blur()};
+  input.onblur=()=>{if(openLift===l&&!isSaved()&&count(day,l)<SETS)drawTimer()};
+  const small=()=>stepFor(l,(num(input.value)||0)-.1),big=()=>stepFor(l,num(input.value)||0);
+  const bump=n=>{input.value=round(Math.max(0,(num(input.value)||0)+n));setValue(l,input.value);mark()};
+  const less=hold(el("button",{id:"less-"+l}),()=>bump(-small())),more=hold(el("button",{id:"more5-"+l}),()=>bump(big()));
+  const label=()=>{less.textContent="−"+small();more.textContent="+"+big();less.ariaLabel=o.name+" minus "+small();more.ariaLabel=o.name+" plus "+big()};label();
+  const rest=()=>{
+    const p=prev(l),a=advice(l),tryIt=a&&num(input.value)===p.w&&!sessions[id()],reps=repsOf(l)||[],on=padAt?.startsWith(l+":")?+padAt.split(":")[1]:-1;
+    const set=(i,n)=>{
+      const x=Array.from({length:SETS},(_,j)=>reps[j]??null);x[i]=n;setReps(l,x);
+      const nx=x.indexOf(null);padAt=nx<0?null:l+":"+nx;
+      if(!end&&count(day,l)>=SETS&&current(day)===l)point(day,undone(day,l)||null);
+      mark();
+    };
+    return el("div",{className:"more",id:"more-"+l},
+      plan.note[l]&&el("button",{className:"note",id:"note-"+l,textContent:plan.note[l],ariaLabel:"Your note: "+plan.note[l]+". Edit",onclick:()=>openOptions(l)}),
+      tryIt&&el("button",{className:"btn goup",id:"goup",onclick:()=>{input.value=a.to;setValue(l,a.to);mark()}},el("b",{textContent:a.btn}),el("small",{textContent:a.why})),
+      el("div",{className:"sets"},
+        counted(o)&&Array.from({length:SETS},(_,i)=>disc(reps[i]??null,{id:"set-"+l+"-"+i,label:"Set "+(i+1),sel:on===i,onclick:()=>{padAt=on===i?null:l+":"+i;mark()}})),
+        counted(o)&&!entered(reps)&&el("button",{className:"text",id:"all8-"+l,textContent:"All 8s",ariaLabel:"All sets 8 reps",onclick:()=>{padAt=null;setReps(l,Array(SETS).fill(TARGET));if(!end&&current(day)===l)point(day,undone(day,l)||null);mark()}}),
+        el("span",{className:"grow"}),el("button",{className:"btn",id:"form",textContent:FORM[l]?"Form":"Tip",onclick:()=>openForm(l)})),
+      on>=0&&keys(reps[on],n=>set(on,n)),
+      resetOne(l,o));
+  };
+  return el("div",{className:"card"},el("div",{className:"step"},less,el("label",{},input,el("span",{textContent:o.unit})),more),rest());
+}
+// Puts one lift back to how it was: unsaved weight and reps, counted sets, and a rest running for it.
+function resetOne(l,o){
+  const k=id(),d=day,mine=[l,"r:"+l],has=drafts[k]&&mine.some(x=>x in drafts[k]);
+  if(!has&&!tapped(d,l)&&!(end&&at.day===d&&at.lift===l))return "";
+  return el("button",{className:"text wide",id:"resetone",textContent:"Reset this exercise",onclick:()=>{
+    const was=JSON.stringify(drafts[k]||null),n=tapped(d,l),s=dayState(d);
+    if(drafts[k]){mine.forEach(x=>delete drafts[k][x]);if(!Object.keys(drafts[k]).length)delete drafts[k]}
+    s.c[l]=0;s.l=l;went=false;padAt=null;
+    if(end&&at.day===d&&at.lift===l){end=0;at.end=0;stayAwake(false)}
+    put(DRAFT,drafts);put(AT,at);draw();
+    toast(o.name+" reset",()=>{const b=JSON.parse(was);if(b){const now=drafts[k]||(drafts[k]={});mine.forEach(x=>{if(x in b)now[x]=b[x]})}dayState(d).c[l]=n;put(DRAFT,drafts);put(AT,at);draw()});
+  }});
+}
+
+/* ---------- Sheets ---------- */
+let onSheetClose=null;
+function openSheet(name,body,foot=[],closed=null,close="Close"){
+  $("s-title").textContent=name;$("s-close").textContent=close;$("s-body").replaceChildren(...[body].flat().filter(Boolean));$("s-foot").replaceChildren(...foot);$("s-foot").hidden=!foot.length;
+  onSheetClose=closed;$("s-clock").textContent="";if(end)paint();
+  if(!$("sheet").open)$("sheet").showModal();
+  $("s-title").focus();$("s-body").scrollTop=0;
+}
+const closeSheet=()=>$("sheet").close();
+$("sheet").onclose=()=>{const f=onSheetClose;onSheetClose=null;formLift=null;$("sheet").className="";f?.();draw()};
+$("s-close").onclick=closeSheet;$("p-close").onclick=()=>$("picker").close();
+for(const d of [$("sheet"),$("picker")])d.onclick=e=>{if(e.target===d&&e.clientY&&e.clientY<d.getBoundingClientRect().top)d.close()};
+
+/* ---------- Exercise options ---------- */
+function openOptions(l){
+  const own=plan.custom[l],o=info(l),save=()=>savePlan(),field=(t,c,sub)=>el("div",{className:"field"},el("span",{className:"grow"},el("b",{textContent:t}),sub&&el("small",{textContent:sub})),c);
+  const pickOne=(id,opts,now,fn)=>{const s=el("select",{id,onchange:()=>{fn(s.value);save()}},opts.map(([v,t])=>el("option",{value:v,textContent:t})));s.value=now;return s};
+  const restSay=el("span",{textContent:fmt(o.rest)}),setRest=n=>{plan.rest[l]=Math.max(15,Math.min(600,info(l).rest+n));save();restSay.textContent=fmt(info(l).rest)};
+  const text=(id,v,max,ph,fn)=>{const i=el("input",{id,value:v,maxLength:max,placeholder:ph,autocomplete:"off",enterKeyHint:"done",oninput:()=>{fn(i.value.trim());save()},onkeydown:e=>{if(e.key==="Enter")i.blur()}});return i};
+  openSheet(o.name,[
+    own&&el("label",{className:"field tall"},el("b",{textContent:"Name"}),text("o-name",own[0],40,"Exercise name",v=>{if(v)own[0]=v})),
+    el("label",{className:"field tall"},el("b",{textContent:"Note"}),text("o-note",plan.note[l]||"",80,"Seat 4, pin 3",v=>{if(v)plan.note[l]=v;else delete plan.note[l]})),
+    field("Rest",el("div",{className:"small"},el("button",{textContent:"−",ariaLabel:"15 seconds less rest",onclick:()=>setRest(-15)}),restSay,el("button",{textContent:"+",ariaLabel:"15 seconds more rest",onclick:()=>setRest(15)}))),
+    counted(o)&&field("Weight goes up by",pickOne("o-step",[["","Auto"],...STEPS.map(n=>[n,n+" lb"])],plan.step[l]||"",v=>{if(v)plan.step[l]=+v;else delete plan.step[l]})),
+    own&&field("Weight is",pickOne("o-unit",[["lb","Total lb"],["lb each","lb in each hand"]],own[1],v=>{own[1]=v})),
+    own&&field("Main muscle",pickOne("o-muscle",[["","Choose"],...MUSCLE_ORDER.map(m=>[m,m])],plan.muscle[l]||"",v=>{if(v)plan.muscle[l]=v;else delete plan.muscle[l]}),"Counts toward your weekly sets"),
+    plan[day].includes(l)&&el("button",{className:"text bad wide",id:"o-remove",textContent:"Remove from "+DAYS[day].name.toLowerCase(),onclick:()=>{closeSheet();removeLift(l)}})
+  ],[],null,"Done");
+}
+
+/* ---------- Save sheet: the whole workout on one screen. Also edits any past workout. ---------- */
+const order=s=>Object.keys(s.lifts).sort((a,b)=>{const p=plan[s.day]||[],i=x=>p.includes(x)?p.indexOf(x):99;return i(a)-i(b)});
+let L=null;
+function openLog(k,live){
+  const s=sessions[k],d=live?day:s.day,ids=live?[...plan[d],...(s?order(s).filter(l=>!plan[d].includes(l)):[])]:order(s);
+  const row=(l,w,r)=>({l,w,on:w!=null,reps:counted(info(l))?Array.from({length:Math.max(SETS,r?.length||0)},(_,i)=>r?.[i]??null):null});
+  const old=l=>s?.lifts[l],reps8=v=>v?.reps||(v?.full?Array(SETS).fill(TARGET):null);
+  const c=live?cardioOf(d):s.cardio||0;
+  L={k,live,day:d,date:live?today():s.date,sel:null,row,
+    rows:[{cardio:true,w:c||cardioFor(d),on:c>0,reps:null},...ids.map(l=>live&&plan[d].includes(l)?row(l,num(value(l,d)),repsOf(l,d)||(num(value(l,d))===old(l)?.w?reps8(old(l)):null)):row(l,num(old(l).w),reps8(old(l))))]};
+  openSheet(live?(s?"Change today's workout":"Save workout"):"Edit workout",[
+    !live&&el("label",{className:"field"},el("b",{className:"grow",textContent:DAYS[d]?.name||"Workout"}),el("input",{id:"h-date",type:"date",value:L.date,max:today(),oninput:e=>{L.date=e.target.value}})),
+    el("div",{id:"log"}),
+    !live&&el("div",{className:"row"},el("button",{className:"btn grow",id:"log-add",textContent:"Add exercise",onclick:()=>pick("Add to this workout",L.rows.map(r=>r.l),l=>{const r=row(l,prev(l,L.date)?.w??0);L.rows.push(r);L.sel=[L.rows.length-1,"w"];paintLog();show("log-"+(L.rows.length-1))})}),
+      el("button",{className:"btn bad grow",id:"log-delete",textContent:"Delete workout",onclick:deleteLog}))
+  ],[el("div",{id:"dock"}),el("div",{className:"row",id:"log-foot"})],()=>{L=null},live?"Close":"Cancel");
+  $("sheet").className="tall";paintLog();
+}
+const logName=r=>r.cardio?"Cardio":info(r.l).name,logUnit=r=>r.cardio?"min":info(r.l).unit;
+// Changes to today's workout are kept as you make them, so closing the sheet loses nothing.
+function keepRow(r){if(!L.live)return;if(r.cardio)setValue("c:",r.on?r.w:0,L.day);else{setValue(r.l,r.on?r.w:"",L.day);if(r.reps)setReps(r.l,r.reps,L.day)}}
+function paintLog(){steady(()=>{
+  $("log").replaceChildren(...L.rows.map((r,i)=>{
+    const check=el("button",{className:"check"+(r.on?" on":""),id:"on-"+i,ariaLabel:logName(r)+(r.on?", done":", skipped"),onclick:()=>{r.on=!r.on;if(r.on&&r.w==null)r.w=0;L.sel=r.on&&!r.w?[i,"w"]:null;keepRow(r);paintLog()}},el("i"));check.setAttribute("aria-pressed",r.on);
+    const sel=L.sel?.[0]===i?L.sel[1]:null,name=el("button",{className:"what grow"+(sel==="w"?" sel":""),id:"what-"+i,ariaLabel:logName(r)+", "+(r.on?r.w+" "+logUnit(r)+". Change":"skipped. Add it"),onclick:()=>{if(!r.on){r.on=true;r.w=r.w??0;keepRow(r)}L.sel=sel==="w"?null:[i,"w"];paintLog()}},
+      el("b",{textContent:logName(r)}),el("small",{},r.on?el("strong",{textContent:r.w}):r.cardio?"Tap to add "+r.w+" min":"Skipped",r.on?" "+logUnit(r):""));
+    return el("div",{className:"logrow"+(r.on?"":" off"),id:"log-"+i},check,name,r.on&&r.reps&&el("div",{className:"sets"},r.reps.map((n,j)=>disc(n,{id:"p-"+i+"-"+j,label:logName(r)+" set "+(j+1),guess:L.live?TARGET:0,sel:sel===j,onclick:()=>{L.sel=sel===j?null:[i,j];paintLog()}}))));
+  }));
+  paintDock();
+});if(L.sel)show("log-"+L.sel[0])}
+function paintDock(){
+  const r=L.sel&&L.rows[L.sel[0]],how=L.sel?.[1],dock=$("dock");
+  const some=L.rows.some(r=>r.on&&r.reps?.some(n=>n!=null)),open=L.live&&L.rows.some(r=>r.on&&r.reps?.includes(null));
+  if(!r)dock.replaceChildren(...(open?[el("p",{className:"mute",textContent:"Tap any set that wasn't 8. Grey 8s count too."})]:[]));
+  else if(how==="w"){
+    const inp=el("input",{id:"dock-w",inputMode:"decimal",value:r.w,ariaLabel:logName(r)+", "+logUnit(r),enterKeyHint:"done",autocomplete:"off",onfocus:()=>inp.select(),onkeydown:e=>{if(e.key==="Enter")inp.blur()},oninput:()=>{const w=num(inp.value);if(w==null)return;r.w=w;keepRow(r);$("what-"+L.sel[0]).querySelector("strong").textContent=w}});
+    const by=s=>r.cardio?5:stepFor(r.l,(r.w||0)+(s<0?-.1:0)),b=s=>{const x=hold(el("button",{id:"dock"+s}),()=>{r.w=round(Math.max(0,(r.w||0)+s*by(s)));inp.value=r.w;keepRow(r);$("what-"+L.sel[0]).querySelector("strong").textContent=r.w;name()});return x},lo=b(-1),hi=b(1);
+    const name=()=>{lo.textContent="−"+by(-1);hi.textContent="+"+by(1)};name();
+    dock.replaceChildren(el("b",{textContent:logName(r)}),el("div",{className:"step"},lo,el("label",{},inp,el("span",{textContent:logUnit(r)})),hi));
+  }else dock.replaceChildren(el("b",{textContent:logName(r)+", set "+(how+1)}),keys(r.reps[how],n=>{
+    r.reps[how]=n;keepRow(r);
+    // On to the next set, then the next lift, so you can go straight down the list.
+    const i=L.sel[0],nx=L.rows.findIndex((x,j)=>j>i&&x.on&&x.reps);L.sel=how+1<r.reps.length?[i,how+1]:nx>0?[nx,0]:null;paintLog();
+  }));
+  $("log-foot").replaceChildren(...[
+    open&&el("button",{className:"btn",id:"log-plain",textContent:some?"Skip grey 8s":"Weights only",onclick:()=>saveLog(false)}),
+    el("button",{className:"btn main grow",id:"log-save",textContent:L.live&&!sessions[L.k]?"Save workout":"Save changes",onclick:()=>saveLog(L.live)})].filter(Boolean));
+}
+function saveLog(fill){
+  const lifts={},{k,live,date}=L,was=sessions[k],c=L.rows.find(r=>r.cardio);
+  for(const r of L.rows){
+    if(r.cardio||!r.on||r.w==null)continue;
+    const v=lifts[r.l]={w:r.w};
+    if(r.reps&&(fill||r.reps.some(n=>n!=null))){const a=r.reps.map(n=>n??(fill?TARGET:0));if(a.some(Boolean))v.reps=a}
+  }
+  if(!date)return toast("Pick a date");
+  if(date>today())return toast("That date hasn't happened yet");
+  if(!Object.keys(lifts).length)return toast(was?"Nothing left in this workout. Delete it in History instead.":"Tick at least one exercise first.");
+  const k2=date+"_"+L.day;
+  if(k2!==k&&sessions[k2])return toast("You already have a "+(DAYS[L.day]?.name||"workout").toLowerCase()+" on "+nice(date)+". Edit or delete that one first.");
+  if(!commit({[k]:null,[k2]:{date,day:L.day,lifts,...(c.on&&c.w?{cardio:c.w}:{})}}))return toast("Couldn't save. Turn off Private Browsing and try again.");
+  delete drafts[k2];if(live)delete drafts[k];put(DRAFT,drafts);
+  if(live){openLift=null;went=false;tab="workout";if(end&&at.day===L.day){end=0;at.end=0;put(AT,at);stayAwake(false)}}else openDay=k2;
+  closeSheet();draw();
+  if(live)scrollTo(0,0);else toast("Workout updated",()=>{commit({[k2]:null,[k]:was});openDay=k;draw()});
+}
+function deleteLog(){
+  const {k,day:d}=L,was=sessions[k];if(!commit({[k]:null}))return toast("Couldn't delete. Try again.");
+  const dr=drafts[k];delete drafts[k];put(DRAFT,drafts);const back=k===id(d)?clearSets(d):()=>{};
+  openDay=null;closeSheet();draw();toast("Workout deleted",()=>{commit({[k]:was});if(dr){drafts[k]=dr;put(DRAFT,drafts)}back();draw()});
+}
+
+/* ---------- Form guide ---------- */
+let formLift=null,playing=!calm,clockT=0,lastT=0,looping=false;
+const phase=ms=>{const c=ms%4000;return c<500?[0,0]:c<1500?[ease((c-500)/1000),0]:c<1900?[1,0]:[1-ease((c-1900)/2100),1]};
+function frame(now){
+  const f=FORM[formLift],svg=$("stage");looping=false;
+  if(!f||!svg)return;
+  if(playing)clockT+=Math.min(50,now-lastT);
+  lastT=now;const [t,d]=phase(clockT);svg.innerHTML=picture(f,t);
+  if($("move").textContent!==f.v[d])$("move").textContent=f.v[d];
+  if(playing){looping=true;requestAnimationFrame(frame)}
+}
+const run=()=>{if(looping)return;looping=true;requestAnimationFrame(n=>{lastT=n;frame(n)})};
+function openForm(l){
+  const o=info(l),f=FORM[l],b=o.bench,out=[];formLift=l;clockT=calm?1600:0;playing=!calm;
+  if(f){
+    const pp=el("button",{className:"text",textContent:playing?"Pause":"Play",onclick:()=>{playing=!playing;pp.textContent=playing?"Pause":"Play";run()}});
+    out.push(el("div",{className:"stage"},svgEl({id:"stage",viewBox:"0 0 200 150",role:"img","aria-label":o.name+" form, seen from the side"}),el("div",{className:"row"},el("b",{id:"move",className:"grow"}),pp)));
+  }
+  if(b!=null)out.push(el("div",{className:"angle"},el("b",{textContent:f?.angle||(b===0?"Flat bench, 0°":b<0?"Bench tilted "+-b+"° head-down":"Bench at about "+b+"°")}),el("p",{className:"mute",textContent:"To check, open the iPhone Measure app, tap Level and rest your phone's long edge on the pad."})));
+  if(f)out.push(el("ol",{},f.cues.map(c=>el("li",{textContent:c}))),el("p",{},el("b",{textContent:"Avoid: "}),f.avoid),el("p",{className:"mute",textContent:"Works "+f.works.toLowerCase()+"."+(f.note?" "+f.note+(/[.!]$/.test(f.note)?"":"."):"")}));
+  else out.push(el("p",{textContent:o.tip||"You added this one, so there's no tip for it. You can write your own note in its options."}));
+  openSheet(o.name,out);if(f)run();
+}
+
+/* ---------- Exercise picker ---------- */
+function pick(heading,taken,done){
+  const list=$("p-list"),q=$("p-q");$("p-title").textContent=heading;q.value="";
+  const choose=(l,own)=>{$("picker").close();done(l,own)};
+  const fill=()=>{
+    const t=q.value.trim().toLowerCase(),words=t.split(/\s+/);let n=0,exact=false;
+    list.replaceChildren();
+    for(const [g,ids] of [["Your lifts",[...Object.keys(MINE),...Object.keys(plan.custom).filter(l=>!plan.gone[l])]],...Object.entries(LIBRARY).map(([g,o])=>[g,Object.keys(o)])]){
+      const hit=ids.filter(l=>{const nm=info(l).name.toLowerCase();if(nm===t)exact=true;return words.every(w=>(nm+" "+g+" "+muscles(l).join(" ")).toLowerCase().includes(w))});
+      if(!hit.length)continue;n+=hit.length;
+      list.append(el("h3",{textContent:g}),...hit.map(l=>{
+        const o=info(l),on=taken.includes(l),b=el("button",{className:"item grow",disabled:on,onclick:()=>choose(l)},el("span",{className:"grow",textContent:o.name}),el("small",{textContent:on?"Added":o.bench!=null?benchWord(o.bench):muscles(l)[0]||""}));
+        // Your own exercises can be deleted from the library. Past workouts keep the name.
+        return plan.custom[l]&&!on?el("div",{className:"row own"},b,el("button",{className:"x",textContent:"✕",ariaLabel:"Delete "+o.name+" from the library",onclick:()=>{plan.gone[l]=1;savePlan();fill()}})):b;
+      }));
+    }
+    const own=q.value.trim().slice(0,40);
+    if(own&&!exact)list.append(el("button",{className:"item",onclick:()=>{const l="c"+Date.now().toString(36);plan.custom[l]=[own,"lb",90];savePlan();choose(l,true)}},(n?"Or add your own: ":"No match. Add your own: ")+own));
+  };
+  q.oninput=fill;fill();$("picker").showModal();$("p-title").focus();list.scrollTop=0;
+}

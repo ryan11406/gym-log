@@ -1,0 +1,132 @@
+// DATA. Everything stays in this browser, under the same keys as every earlier version:
+// gymlog (workouts), gymlog-plan (your lists and settings), gymlog-draft (today, not saved yet), gymlog-at2 (sets counted and the running rest).
+const KEY="gymlog",DRAFT="gymlog-draft",PLAN="gymlog-plan",AT="gymlog-at2",BACKUP="gymlog-backup",UI="gymlog-ui";
+const SETS=3,TARGET=8,FLOOR=5;
+const DAYS={w:{tab:"Weights",name:"Weights day",cardio:30},l:{tab:"Legs",name:"Leg day",cardio:40}};
+
+/* ---------- Small helpers ---------- */
+const $=i=>document.getElementById(i);
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return {}}};
+const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.flat().filter(k=>k!=null&&k!==false&&k!==""));return e};
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=()=>ymd(new Date());
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return ymd(d)};
+const FULL={weekday:"short",month:"short",day:"numeric"};
+const nice=(d,o={month:"short",day:"numeric"})=>new Date(d+"T12:00").toLocaleDateString(undefined,o);
+const num=v=>{const n=parseFloat(String(v).replace(",","."));return n>=0?n:null};
+const round=n=>Math.round(n*100)/100;
+const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const many=(n,one,more=one+"s")=>n+" "+(n===1?one:more);
+const listed=a=>a.length<3?a.join(" and "):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+
+/* ---------- Your plan ---------- */
+let sessions=read(KEY),drafts=read(DRAFT);
+let plan={w:["chest","row","pulldown","shoulder","pushdown","curl","forearm"],l:["legext","hamcurl","legpress","calf","incline"],custom:{},rest:{},muscle:{},note:{},step:{},cardio:{},gone:{}};
+{const p=read(PLAN);if(Array.isArray(p.w)&&Array.isArray(p.l))for(const k in plan)if(p[k]&&typeof p[k]==="object")plan[k]=p[k]}
+const savePlan=()=>put(PLAN,plan);
+const ALL=Object.assign({},MINE,...Object.values(LIBRARY));
+const info=l=>{const a=ALL[l]||plan.custom[l]||[l,"lb",90];return {name:a[0],unit:a[1],rest:plan.rest[l]||a[2],bench:FORM[l]?FORM[l].bench??null:a[3]??null,tip:a[4]}};
+const benchWord=d=>d===0?"Flat bench":d<0?"Bench "+-d+"° decline":"Bench "+d+"°";
+const muscles=l=>MUSCLES[l]||(plan.muscle[l]?[plan.muscle[l]]:[]);
+const cardioFor=d=>plan.cardio[d]||DAYS[d].cardio;
+const counted=o=>/^lb/.test(o.unit);   // Lifts with a weight get reps. Planks and push-ups are one number already.
+const helped=o=>o.unit==="lb help";    // Assisted pull-ups: less is better.
+// How much − and + move the weight. Light dumbbells go up in 2.5s unless you've picked something else.
+const stepFor=(l,w)=>plan.step[l]||(info(l).unit==="lb each"&&w<20?2.5:5);
+
+/* ---------- Past workouts ----------
+   A saved lift is {w, reps:[8,8,7]}. 0 is a set you skipped. Older saves have no reps, or full:true for "every set reached 8". */
+let past=null;
+function setSessions(all){if(!put(KEY,all))return false;sessions=all;past=null;return true}
+// Several changes in one write, so moving a workout to another date can't leave two copies behind.
+const commit=ch=>{const all={...sessions};for(const [k,s] of Object.entries(ch))if(s)all[k]=s;else delete all[k];return setSessions(all)};
+// Every visit to one lift, oldest first: {d, k, w, r}
+function visits(l){
+  if(!past){
+    past={};
+    for(const [k,s] of Object.entries(sessions).sort((a,b)=>a[1].date.localeCompare(b[1].date)||a[0].localeCompare(b[0])))
+      for(const [x,v] of Object.entries(s.lifts||{})){const w=num(v?.w);if(w!=null)(past[x]=past[x]||[]).push({d:s.date,k,w,r:v.reps||(v.full?Array(SETS).fill(TARGET):null)})}
+  }
+  return past[l]||[];
+}
+const prev=(l,date=today())=>visits(l).filter(p=>p.d<date).pop();
+const total=r=>r?r.reduce((x,n)=>x+(n||0),0):null;
+const isFull=r=>!!r&&r.length>=SETS&&r.every(n=>n>=TARGET);
+const sayReps=a=>a.map(n=>n||"–").join(", ");
+const better=(l,a,b)=>helped(info(l))?a<b:a>b;
+
+// WHAT TO TRY NEXT. Work between 5 and 8 reps: all 8s means go up, under 5 on the first set or no progress in 3 visits means ease off.
+function advice(l,p=prev(l)){
+  const o=info(l);if(!p||!p.r||!counted(o))return null;
+  const up=stepFor(l,p.w),down=stepFor(l,p.w-.1),harder=helped(o)?Math.max(0,p.w-up):p.w+up,easier=helped(o)?p.w+down:p.w-down;
+  if(isFull(p.r))return harder===p.w?null:{to:harder,up:true,row:"All 8s. Go "+(helped(o)?"down":"up")+" to "+harder,btn:"Go "+(helped(o)?"down":"up")+" to "+harder,why:"Fewer reps at first is fine. Build back to 8."};
+  if(easier<=0)return null;
+  if(p.r[0]&&p.r[0]<FLOOR)return {to:easier,row:"That was heavy. Try "+easier,btn:"Ease off to "+easier,why:"You got "+p.r[0]+" on your first set. Aim for at least 5."};
+  const run=visits(l).filter(v=>v.d<=p.d).slice(-3);
+  if(run.length===3&&run.every(v=>v.w===p.w&&v.r)&&total(run[2].r)<=total(run[0].r))return {to:easier,row:"Stuck for 3 workouts. Try "+easier,btn:"Ease off to "+easier,why:"No extra reps in 3 workouts. Get all 8s here, then come back."};
+  return null;
+}
+
+/* ---------- Today ---------- */
+const id=(d=day)=>today()+"_"+d;
+// What the box for a lift holds: what you typed, else today's saved weight, else last time's.
+function value(l,d=day){
+  const dr=drafts[id(d)],s=sessions[id(d)];
+  if(dr&&dr[l]!==undefined)return dr[l];
+  return s?(s.lifts[l]?.w??""):prev(l)?.w??"";
+}
+function setValue(l,v,d=day){
+  const k=id(d);drafts=Object.fromEntries(Object.entries(drafts).filter(([x])=>x.startsWith(today())));
+  (drafts[k]=drafts[k]||{})[l]=v;put(DRAFT,drafts);
+}
+const repsOf=(l,d=day)=>{const dr=drafts[id(d)],a=dr&&dr["r:"+l]!==undefined?dr["r:"+l]:sessions[id(d)]?.lifts[l]?.reps;return a?.length?a:null};
+const setReps=(l,a,d=day)=>setValue("r:"+l,a.some(n=>n!=null)?a:[],d);
+const entered=a=>a?a.filter(n=>n!=null).length:0;
+const cardioOf=(d=day)=>{const dr=drafts[id(d)];return dr&&dr["c:"]!==undefined?dr["c:"]:sessions[id(d)]?.cardio||0};
+const isSaved=(d=day)=>!!sessions[id(d)]&&!drafts[id(d)];
+// Open on the day you're in the middle of, else the one you didn't do last.
+function dueDay(){
+  for(const d in DAYS)if(drafts[id(d)]||Object.values(at.date===today()&&at[d]?.c||{}).some(Boolean))return d;
+  const s=Object.values(sessions).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  return !s?"w":s.date===today()?s.day:s.day==="w"?"l":"w";
+}
+
+/* ---------- Backup: one file with everything. Restoring only adds what this phone doesn't have. ---------- */
+const sinceBackup=()=>{const d=read(BACKUP).date;return Object.values(sessions).filter(s=>!d||s.date>d).length};
+const bundle=()=>JSON.stringify({app:"gym-log",version:1,saved:today(),sessions,plan},null,1);
+async function backup(){
+  if(!Object.keys(sessions).length)return toast("Nothing to back up yet.");
+  const name="gym-log-"+today()+".json",f=new File([bundle()],name,{type:"application/json"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});
+    else{const a=el("a",{href:URL.createObjectURL(f),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+  }catch(e){if(e.name!=="AbortError")toast("Couldn't make the backup. Try again.");return}
+  put(BACKUP,{date:today()});draw();toast("Backup made");
+}
+function restore(text){
+  let b;try{b=JSON.parse(text)}catch(e){}
+  if(!b||b.app!=="gym-log"||typeof b.sessions!=="object"||!b.sessions)return toast("That isn't a Gym log backup.");
+  const was=sessions,wasPlan=JSON.stringify(plan),all={...sessions};let add=0,kept=0;
+  for(const s of Object.values(b.sessions)){
+    if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s.date)||!DAYS[s.day]||!s.lifts||typeof s.lifts!=="object")continue;
+    const lifts={};for(const [l,v] of Object.entries(s.lifts)){const w=num(v?.w);if(w!=null&&/^[a-z0-9]{1,24}$/i.test(l)){lifts[l]={w};if(Array.isArray(v.reps)&&v.reps.length<=6&&v.reps.every(n=>Number.isInteger(n)&&n>=0&&n<=99))lifts[l].reps=v.reps;else if(v.full===true)lifts[l].full=true}}
+    const k=s.date+"_"+s.day;if(!Object.keys(lifts).length)continue;
+    if(all[k]){kept++;continue}
+    all[k]={date:s.date,day:s.day,lifts,...(s.cardio>0&&s.cardio<=600?{cardio:+s.cardio}:{})};add++;
+  }
+  const fresh=!Object.keys(was).length,p=b.plan||{},of=k=>Object.entries(p[k]&&typeof p[k]==="object"?p[k]:{});
+  if(!setSessions(all))return toast("Couldn't restore. This phone is out of space for the app.");
+  for(const [l,c] of of("custom"))if(!plan.custom[l]&&Array.isArray(c)&&typeof c[0]==="string")plan.custom[l]=[c[0].slice(0,40),UNITS.includes(c[1])?c[1]:"lb",90];
+  for(const [l,m] of of("muscle"))if(!plan.muscle[l]&&MUSCLE_ORDER.includes(m))plan.muscle[l]=m;
+  for(const [l,t] of of("note"))if(!plan.note[l]&&typeof t==="string")plan.note[l]=t.slice(0,80);
+  for(const [l,n] of of("step"))if(!plan.step[l]&&STEPS.includes(n))plan.step[l]=n;
+  if(fresh){
+    for(const d in DAYS)if(Array.isArray(p[d]))plan[d]=[...new Set(p[d].filter(l=>ALL[l]||plan.custom[l]))];
+    for(const [l,x] of of("rest"))if(x>=15&&x<=600)plan.rest[l]=x;
+    for(const [d,x] of of("cardio"))if(DAYS[d]&&x>=5&&x<=180)plan.cardio[d]=x;
+  }
+  savePlan();draw();
+  toast(add?"Added "+many(add,"workout")+(kept?". Kept "+kept+" already here":""):"Everything in that backup is already here.",add?()=>{setSessions(was);plan=JSON.parse(wasPlan);savePlan();draw()}:null);
+}
+const UNITS=["lb","lb each"],STEPS=[2.5,5,10];

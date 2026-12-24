@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gym log">
-<meta name="theme-color" content="#f2f4f8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f1f3f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e13" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -19,7 +19,7 @@
 <body>
 <main>
   <header id="head"></header>
-  <p id="sub"></p>
+  <div id="sub"></div>
   <div id="view"></div>
 </main>
 <footer>
@@ -37,13 +37,16 @@
   <div id="p-list"></div>
 </dialog>
 <dialog id="sheet" aria-labelledby="s-title">
-  <h2 id="s-title" tabindex="-1">How many reps?</h2>
-  <p id="s-note" class="mute"></p>
-  <div id="s-list"></div>
-  <div class="row"><button id="s-skip" class="btn grow">Skip</button><button id="s-done" class="btn main grow">Save reps</button></div>
+  <div class="row"><h2 class="grow" id="s-title" tabindex="-1"></h2><span class="clock" id="s-clock" data-clock></span><button id="s-close" class="btn">Close</button></div>
+  <div id="s-body"></div>
+  <div id="s-foot"></div>
 </dialog>
 <script src="exercises.js"></script>
 <script src="form.js"></script>
+<script src="data.js"></script>
+<script src="workout.js"></script>
+<script src="stats.js"></script>
+<script src="timer.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

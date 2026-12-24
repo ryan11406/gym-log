@@ -1,7 +1,7 @@
 # Gym log
 
-A Home Screen web app, hosted on GitHub Pages: last weights for each lift, an exercise library, an animated form guide with bench angles, editable history with a calendar, weight trends, weekly sets per muscle, optional reps per set with suggestions for what to try next, backup and restore, and a rest timer that follows the workout.
+A Home Screen web app, hosted on GitHub Pages. It remembers last time's weights, suggests what to try next, saves a whole workout from one sheet, and charts each lift. It also has an animated form guide with bench angles, a rest timer that follows the workout, editable history, weekly sets per muscle, and backup and restore.
 
-- `exercises.js`: the exercise list. `form.js`: the animations. `app.js`: screens and timer.
+- `exercises.js`: the exercise list. `form.js`: the animations. `data.js`: saved data, suggestions, backup. `workout.js`: the Workout screen and every sheet. `stats.js`: Trends and History. `timer.js`: the rest timer. `app.js`: startup, loads last.
 - After changing any file, raise the number in `sw.js`, or phones keep the old copy.
 - Weights are saved only in the browser on your phone. No personal data belongs in this repo.
