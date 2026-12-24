@@ -2,6 +2,9 @@
 // gymlog (workouts), gymlog-plan (your lists and settings), gymlog-draft (today, not saved yet), gymlog-at2 (sets counted and the running rest).
 const KEY="gymlog",DRAFT="gymlog-draft",PLAN="gymlog-plan",AT="gymlog-at2",BACKUP="gymlog-backup",UI="gymlog-ui";
 const SETS=3,TARGET=8,FLOOR=5;
+// Lifts that work in a higher range than 5 to 8. top: all sets here means go up. low: where a new weight starts. floor: a first set under this was too heavy.
+// retry: after a weight turns out too heavy, build to this many at the lighter one before trying it again.
+const RANGE={lateral:{top:15,low:10,floor:8,retry:20},cablelat:{top:15,low:10,floor:8,retry:20}};
 const DAYS={w:{tab:"Weights",name:"Weights day",cardio:30},l:{tab:"Legs",name:"Leg day",cardio:40}};
 
 /* ---------- Small helpers ---------- */
@@ -22,9 +25,16 @@ const listed=a=>a.length<3?a.join(" and "):a.slice(0,-1).join(", ")+" and "+a[a.
 
 /* ---------- Your plan ---------- */
 let sessions=read(KEY),drafts=read(DRAFT);
-let plan={w:["chest","row","pulldown","shoulder","pushdown","curl","forearm"],l:["legext","hamcurl","legpress","calf","incline"],custom:{},rest:{},muscle:{},note:{},step:{},cardio:{},gone:{}};
+let plan={w:["chest","row","pulldown","shoulder","pushdown","curl","forearm"],l:["legext","hamcurl","legpress","calf","incline","lateral"],custom:{},rest:{},muscle:{},note:{},step:{},cardio:{},gone:{},added:{}};
 {const p=read(PLAN);if(Array.isArray(p.w)&&Array.isArray(p.l))for(const k in plan)if(p[k]&&typeof p[k]==="object")plan[k]=p[k]}
 const savePlan=()=>put(PLAN,plan);
+// Phones with a saved list get a new lift once. Take it off the list and it stays off.
+function addNew(){
+  if(plan.added.lateral)return;
+  if(!plan.l.includes("lateral"))plan.l.splice(plan.l.includes("incline")?plan.l.indexOf("incline")+1:plan.l.length,0,"lateral");
+  plan.added.lateral=1;savePlan();
+}
+addNew();
 const ALL=Object.assign({},MINE,...Object.values(LIBRARY));
 const info=l=>{const a=ALL[l]||plan.custom[l]||[l,"lb",90];return {name:a[0],unit:a[1],rest:plan.rest[l]||a[2],bench:FORM[l]?FORM[l].bench??null:a[3]??null,tip:a[4]}};
 const benchWord=d=>d===0?"Flat bench":d<0?"Bench "+-d+"° decline":"Bench "+d+"°";
@@ -52,19 +62,32 @@ function visits(l){
 }
 const prev=(l,date=today())=>visits(l).filter(p=>p.d<date).pop();
 const total=r=>r?r.reduce((x,n)=>x+(n||0),0):null;
-const isFull=r=>!!r&&r.length>=SETS&&r.every(n=>n>=TARGET);
+const isFull=(r,top)=>!!r&&r.length>=SETS&&r.every(n=>n>=top);
+// Reps to reach on every set before going up from weight w. Counts visits before `date`, or up to and including it with `incl`.
+function topFor(l,w,date=today(),incl=false){
+  const g=RANGE[l];if(!g)return TARGET;if(w==null)return g.top;
+  const next=w+stepFor(l,w),v=visits(l).filter(v=>(incl?v.d<=date:v.d<date)&&v.w>w&&v.w<=next).pop();
+  return v?.r?.[0]&&v.r[0]<g.floor?g.retry:g.top;
+}
+// The grey number for a set you haven't filled in. In a range that's last time's reps, so a save without reps never counts as progress.
+function guess(l,w,i,date=today()){
+  const g=RANGE[l];if(!g)return TARGET;
+  const p=prev(l,date);return p&&p.w===w&&p.r?.[i]||g.low;
+}
 const sayReps=a=>a.map(n=>n||"–").join(", ");
 const better=(l,a,b)=>helped(info(l))?a<b:a>b;
 
-// WHAT TO TRY NEXT. Work between 5 and 8 reps: all 8s means go up, under 5 on the first set or no progress in 3 visits means ease off.
+// WHAT TO TRY NEXT. Work between 5 and 8 reps, or the lift's own RANGE: all 8s means go up, under 5 on the first set or no progress in 3 visits means ease off.
 function advice(l,p=prev(l)){
   const o=info(l);if(!p||!p.r||!counted(o))return null;
   const up=stepFor(l,p.w),down=stepFor(l,p.w-.1),harder=helped(o)?Math.max(0,p.w-up):p.w+up,easier=helped(o)?p.w+down:p.w-down;
-  if(isFull(p.r))return harder===p.w?null:{to:harder,up:true,row:"All 8s. Go "+(helped(o)?"down":"up")+" to "+harder,btn:"Go "+(helped(o)?"down":"up")+" to "+harder,why:"Fewer reps at first is fine. Build back to 8."};
+  const g=RANGE[l],top=topFor(l,p.w,p.d,true),floor=g?.floor||FLOOR;
+  if(isFull(p.r,top))return harder===p.w?null:{to:harder,up:true,row:"All "+top+"s. Go "+(helped(o)?"down":"up")+" to "+harder,btn:"Go "+(helped(o)?"down":"up")+" to "+harder,why:g?"Expect about "+g.low+" reps at first. Build back to "+g.top+".":"Fewer reps at first is fine. Build back to 8."};
   if(easier<=0)return null;
-  if(p.r[0]&&p.r[0]<FLOOR)return {to:easier,row:"That was heavy. Try "+easier,btn:"Ease off to "+easier,why:"You got "+p.r[0]+" on your first set. Aim for at least 5."};
+  if(p.r[0]&&p.r[0]<floor)return {to:easier,row:"That was heavy. Try "+easier,btn:"Ease off to "+easier,why:"You got "+p.r[0]+" on your first set. "+(g?"Build to "+g.retry+"s there, then come back.":"Aim for at least 5.")};
+  if(g&&isFull(p.r,g.top))return null;   // Building from 15 to 20 is slow. Don't call that stuck.
   const run=visits(l).filter(v=>v.d<=p.d).slice(-3);
-  if(run.length===3&&run.every(v=>v.w===p.w&&v.r)&&total(run[2].r)<=total(run[0].r))return {to:easier,row:"Stuck for 3 workouts. Try "+easier,btn:"Ease off to "+easier,why:"No extra reps in 3 workouts. Get all 8s here, then come back."};
+  if(run.length===3&&run.every(v=>v.w===p.w&&v.r)&&total(run[2].r)<=total(run[0].r))return {to:easier,row:"Stuck for 3 workouts. Try "+easier,btn:"Ease off to "+easier,why:"No extra reps in 3 workouts. Get all "+(g?.top||TARGET)+"s there, then come back."};
   return null;
 }
 
@@ -125,6 +148,7 @@ function restore(text){
     for(const d in DAYS)if(Array.isArray(p[d]))plan[d]=[...new Set(p[d].filter(l=>ALL[l]||plan.custom[l]))];
     for(const [l,x] of of("rest"))if(x>=15&&x<=600)plan.rest[l]=x;
     for(const [d,x] of of("cardio"))if(DAYS[d]&&x>=5&&x<=180)plan.cardio[d]=x;
+    plan.added=p.added?.lateral?{lateral:1}:{};addNew();
   }
   savePlan();draw();
   toast(add?"Added "+many(add,"workout")+(kept?". Kept "+kept+" already here":""):"Everything in that backup is already here.",add?()=>{setSessions(was);plan=JSON.parse(wasPlan);savePlan();draw()}:null);

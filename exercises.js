@@ -1,7 +1,7 @@
-// EXERCISES. id: [name, unit, rest in seconds, bench angle or null, tip]. The 12 in MINE are the ones with an animation in FORM.
+// EXERCISES. id: [name, unit, rest in seconds, bench angle or null, tip]. The 13 in MINE are the ones with an animation in FORM.
 const MINE={
  chest:["Dumbbell chest press","lb each",120],row:["Rows","lb",120],pulldown:["Lat pulldown","lb",120],shoulder:["Shoulder press","lb",120],pushdown:["Tricep pushdown","lb",90],curl:["Dumbbell curls","lb each",90],forearm:["Forearm curls","lb",90],
- legext:["Leg extension","lb",90],hamcurl:["Hamstring curl","lb",90],legpress:["Leg press","lb",120],calf:["Calf press","lb",90],incline:["Incline dumbbell press","lb each",120]};
+ legext:["Leg extension","lb",90],hamcurl:["Hamstring curl","lb",90],legpress:["Leg press","lb",120],calf:["Calf press","lb",90],incline:["Incline dumbbell press","lb each",120],lateral:["Lateral raise","lb each",90]};
 const LIBRARY={
  Chest:{
   bbbench:["Barbell bench press","lb",120,0,"Lower the bar to mid-chest with your shoulder blades pinned back. Use a spotter or safety bars when it's heavy."],
@@ -28,7 +28,6 @@ const LIBRARY={
   deadlift:["Deadlift","lb",180,null,"Keep the bar close and your back flat, and push the floor away."],
   shrug:["Dumbbell shrug","lb each",90,null,"Lift straight up toward your ears without rolling your shoulders."]},
  Shoulders:{
-  lateral:["Lateral raise","lb each",90,null,"Lead with your elbows and stop at shoulder height."],
   cablelat:["Cable lateral raise","lb",90,null,"Stand side-on to the cable and raise to shoulder height."],
   frontraise:["Front raise","lb each",90,null,"Raise to shoulder height without leaning back."],
   reardelt:["Rear delt machine","lb",90,null,"Open your arms wide with a soft elbow bend."],

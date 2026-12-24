@@ -40,7 +40,7 @@ function drawTimer(){
       el("button",{className:"btn adj",id:"less",textContent:"−15",ariaLabel:"15 seconds less",onclick:()=>adjust(-15)}),el("button",{className:"btn adj",id:"more",textContent:"+15",ariaLabel:"15 seconds more",onclick:()=>adjust(15)}),
       el("button",{className:"btn",id:"stop",textContent:"Skip",onclick:skip})),
       counted(o)&&set<SETS&&el("div",{className:"chips",role:"group",ariaLabel:"Reps you got on "+o.name+" set "+(set+1)},el("span",{textContent:"Set "+(set+1)+" reps"}),
-        [4,5,6,7,8,9].map(n=>{const b=el("button",{id:"chip-"+n,textContent:n,onclick:()=>{const a=Array.from({length:SETS},(_,i)=>reps[i]??null);a[set]=a[set]===n?null:n;padAt=null;setReps(l,a,d);steady(draw)}});b.setAttribute("aria-pressed",reps[set]===n);return b})));
+        (RANGE[l]?Array.from({length:6},(_,i)=>topFor(l,num(value(l,d)))-5+i):[4,5,6,7,8,9]).map(n=>{const b=el("button",{id:"chip-"+n,textContent:n,onclick:()=>{const a=Array.from({length:SETS},(_,i)=>reps[i]??null);a[set]=a[set]===n?null:n;padAt=null;setReps(l,a,d);steady(draw)}});b.setAttribute("aria-pressed",reps[set]===n);return b})));
     paint();
   }else if(done)$("tin").replaceChildren(el("div",{className:"row"},el("span",{className:"grow"},el("b",{textContent:"All lifts done"}),el("small",{textContent:"Check your reps, then save"})),el("button",{className:"btn main",id:"finish",textContent:"Save",onclick:()=>openLog(id(),true)})));
   else{

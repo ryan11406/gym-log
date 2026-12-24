@@ -1,4 +1,4 @@
-// FORM GUIDE. Side view, facing right, on a 200 x 150 stage. Each lift has a start pose (a) and an end pose (b).
+// FORM GUIDE. Side view, facing right, on a 200 x 150 stage. Lifts with `front` are drawn facing you instead. Each lift has a start pose (a) and an end pose (b).
 const BONES=[["shoulder","hip"],["head","shoulder"],["elbow","shoulder"],["hand","elbow"],["grip","hand"],["knee","hip"],["ankle","knee"],["toe","ankle"]];
 const STAND={hip:[90,86],shoulder:[92,44],head:[95,27],knee:[93,112],ankle:[89,137],toe:[101,139]};
 const ln=(x1,y1,x2,y2,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${c}"/>`;
@@ -54,8 +54,19 @@ const FORM={
   a:{...sled,knee:[103,96],ankle:[127,75],toe:[115,68]},b:{toe:[129,61]},eq:()=>sledPad,w:p=>{const x=p.toe[0]+5,y=p.toe[1]-4;return ln(x+3,y+4,x-15,y-18,"plate")}},
  incline:{works:"Upper chest, front shoulders, triceps",bench:30,angle:"Bench at 30°, usually 1–2 notches up from flat",v:["Press up","Lower slowly"],
   cues:["Pull your shoulder blades back and down against the pad.","Lower the weights to the sides of your upper chest.","Press straight up toward the ceiling, not out over your belly."],avoid:"Setting the bench much past 45°, which turns it into a shoulder press.",
-  a:{hip:[110,106],shoulder:[72,84],head:[57,74],elbow:[83,94],hand:[82,70],knee:[140,102],ankle:[141,136],toe:[153,139]},b:{elbow:[77,61],hand:[75,37]},w:bell}
+  a:{hip:[110,106],shoulder:[72,84],head:[57,74],elbow:[83,94],hand:[82,70],knee:[140,102],ankle:[141,136],toe:[153,139]},b:{elbow:[77,61],hand:[75,37]},w:bell},
+ lateral:{works:"Side shoulders",front:true,note:"Standing, no bench needed",v:["Raise out to the sides","Lower slowly"],
+  cues:["Stand tall with a slight bend in your elbows, and keep that bend the whole way.","Lead with your elbows and stop at shoulder height.","Take 2–3 seconds to lower. If you have to swing, go lighter."],avoid:"Shrugging your shoulders up toward your ears."}
 };
+// Lateral raise, facing you. t runs from arms down (0) to shoulder height (1).
+function facing(t){
+  const side=s=>{
+    const at=(p,r,deg)=>[p[0]+s*r*Math.sin(deg*Math.PI/180),p[1]+r*Math.cos(deg*Math.PI/180)],up=10+78*t,sh=[100+s*14,48],el=at(sh,26,up),hand=at(el,24,up-10);
+    return {leg:[[100+s*4,86],[100+s*8,112],[100+s*9,137],[100+s*15,139]],arm:[sh,el,hand],grip:hand};
+  },two=[side(-1),side(1)];
+  return ln(8,143,192,143,"floor")+two.map(p=>poly(p.leg,"leg")).join("")+ln(100,50,100,84,"torso")+ln(87,48,113,48,"leg")+`<circle cx="100" cy="27" r="9.5" class="head"/>`
+    +two.map(p=>poly(p.arm,"arm")+bell(p)).join("");
+}
 function offPad(p,k){const dx=p.ankle[0]-p.knee[0],dy=p.ankle[1]-p.knee[1],d=Math.hypot(dx,dy);return roll(p.knee[0]+dx*.88-k*dy/d*-1,p.knee[1]+dy*.88+k*dx/d*1)}
 function pose(f,t){
   const A=f.a,B={...f.a,...f.b},p={},mix=(a,b)=>a+(b-a)*t;
@@ -76,6 +87,7 @@ function pose(f,t){
 }
 const poly=(pts,c)=>`<polyline points="${pts.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ")}" class="${c}"/>`;
 function picture(f,t){
+  if(f.front)return facing(t);
   const p=pose(f,t),arm=[p.shoulder,p.elbow,p.hand,p.grip];
   return ln(8,143,192,143,"floor")+(f.bench!=null?bench(f.a.hip,f.bench):"")+(f.eq?f.eq(p):"")
     +poly([p.hip,p.knee,p.ankle,p.toe],"leg")+poly([p.hip,p.shoulder],"torso")+`<circle cx="${p.head[0]}" cy="${p.head[1]}" r="9.5" class="head"/>`

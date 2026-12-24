@@ -28,13 +28,14 @@ function draw(){
 }
 const title=(t,sub,right)=>{$("head").replaceChildren(typeof t==="string"?el("h1",{textContent:t}):t,...(right?[right]:[]));$("sub").replaceChildren(...[sub].flat().filter(Boolean));$("sub").hidden=!sub};
 
-/* ---------- Set plates: a ring until you log it, blue for a set under 8, green for 8 or more ---------- */
+/* ---------- Set plates: a ring until you log it, blue for a set under the goal (8, or the lift's own top), green once you reach it ---------- */
 function disc(n,o){
-  const b=el("button",{className:"disc"+(n==null?(o.guess?" guess":""):n>=TARGET?" win":n?" on":" none")+(o.sel?" sel":""),id:o.id,textContent:n==null?(o.guess||""):n||"–",ariaLabel:o.label+", "+(n==null?(o.guess?o.guess+" reps unless you change it":"no reps yet"):n?n+" reps":"skipped"),onclick:o.onclick});
+  const b=el("button",{className:"disc"+(n==null?(o.guess?" guess":""):n>=(o.top||TARGET)?" win":n?" on":" none")+(o.sel?" sel":""),id:o.id,textContent:n==null?(o.guess||""):n||"–",ariaLabel:o.label+", "+(n==null?(o.guess?o.guess+" reps unless you change it":"no reps yet"):n?n+" reps":"skipped"),onclick:o.onclick});
   b.setAttribute("aria-expanded",!!o.sel);return b;
 }
-const keys=(sel,pick)=>el("div",{className:"keys"},Array.from({length:12},(_,i)=>i+1).concat(0).map(n=>{const b=el("button",{className:sel===n?"sel":"",textContent:n||"Skipped",onclick:()=>pick(n)});return b}));
-const mini=(n,reps)=>el("span",{className:"minis",role:"img",ariaLabel:n+" of "+SETS+" sets done"},Array.from({length:SETS},(_,i)=>el("i",{className:i<n?(reps?.[i]>=TARGET?"win":"on"):""})));
+// 1 to 12, or 2 to 20 for lifts with a higher range.
+const keys=(sel,pick,l)=>el("div",{className:"keys"},(RANGE[l]?Array.from({length:19},(_,i)=>i+2):Array.from({length:12},(_,i)=>i+1)).concat(0).map(n=>{const b=el("button",{className:sel===n?"sel":"",textContent:n||"Skipped",onclick:()=>pick(n)});return b}));
+const mini=(n,reps,top)=>el("span",{className:"minis",role:"img",ariaLabel:n+" of "+SETS+" sets done"},Array.from({length:SETS},(_,i)=>el("i",{className:i<n?(reps?.[i]>=top?"win":"on"):""})));
 
 /* ---------- The list ---------- */
 function savePill(){
@@ -92,7 +93,7 @@ function liftRow(l,i){
   const say=reps&&!shown?sayReps(reps):diff&&!shown?(diff>0?"Up ":"Down ")+Math.abs(diff)+" from last time":hint&&!shown?a.row:back||"First time";
   box.append(el("div",{className:"top"},
     el("button",{className:"line",id:"line-"+l,ariaExpanded:String(shown),onclick:()=>{openLift=shown?null:l;if(!end&&openLift){point(day,l);went=false}steady(draw);if(openLift)show("lift-"+l)}},
-      el("span",{className:"grow"},el("b",{textContent:o.name}),el("small",{className:shown||reps?"":diff&&better(l,w,p.w)?"good":hint?"try":""},n&&!shown?mini(n,reps):"",say)),
+      el("span",{className:"grow"},el("b",{textContent:o.name}),el("small",{className:shown||reps?"":diff&&better(l,w,p.w)?"good":hint?"try":""},n&&!shown?mini(n,reps,topFor(l,w)):"",say)),
       !shown&&(w==null?el("span",{className:"val none",textContent:p?"Skipped":"Add"}):el("span",{className:"val"},String(w),el("small",{textContent:o.unit})))),
     shown&&el("button",{className:"dots",id:"opt-"+l,textContent:"⋯",ariaLabel:o.name+" options",onclick:()=>openOptions(l)})));
   if(shown)box.append(card(l,o));
@@ -120,6 +121,7 @@ function card(l,o){
   const label=()=>{less.textContent="−"+small();more.textContent="+"+big();less.ariaLabel=o.name+" minus "+small();more.ariaLabel=o.name+" plus "+big()};label();
   const rest=()=>{
     const p=prev(l),a=advice(l),tryIt=a&&num(input.value)===p.w&&!sessions[id()],reps=repsOf(l)||[],on=padAt?.startsWith(l+":")?+padAt.split(":")[1]:-1;
+    const top=topFor(l,num(input.value)),g=RANGE[l];
     const set=(i,n)=>{
       const x=Array.from({length:SETS},(_,j)=>reps[j]??null);x[i]=n;setReps(l,x);
       const nx=x.indexOf(null);padAt=nx<0?null:l+":"+nx;
@@ -129,11 +131,12 @@ function card(l,o){
     return el("div",{className:"more",id:"more-"+l},
       plan.note[l]&&el("button",{className:"note",id:"note-"+l,textContent:plan.note[l],ariaLabel:"Your note: "+plan.note[l]+". Edit",onclick:()=>openOptions(l)}),
       tryIt&&el("button",{className:"btn goup",id:"goup",onclick:()=>{input.value=a.to;setValue(l,a.to);mark()}},el("b",{textContent:a.btn}),el("small",{textContent:a.why})),
+      g&&!tryIt&&el("p",{className:"mute",id:"aim",textContent:!p?"Aim for "+g.low+"–"+g.top+" reps. Start around 5 lb.":top>g.top?"Get all "+top+"s before going up again.":"Aim for "+g.low+"–"+g.top+" reps. All "+g.top+"s means go up."}),
       el("div",{className:"sets"},
-        counted(o)&&Array.from({length:SETS},(_,i)=>disc(reps[i]??null,{id:"set-"+l+"-"+i,label:"Set "+(i+1),sel:on===i,onclick:()=>{padAt=on===i?null:l+":"+i;mark()}})),
-        counted(o)&&!entered(reps)&&el("button",{className:"text",id:"all8-"+l,textContent:"All 8s",ariaLabel:"All sets 8 reps",onclick:()=>{padAt=null;setReps(l,Array(SETS).fill(TARGET));if(!end&&current(day)===l)point(day,undone(day,l)||null);mark()}}),
+        counted(o)&&Array.from({length:SETS},(_,i)=>disc(reps[i]??null,{id:"set-"+l+"-"+i,label:"Set "+(i+1),top,sel:on===i,onclick:()=>{padAt=on===i?null:l+":"+i;mark()}})),
+        counted(o)&&!entered(reps)&&el("button",{className:"text",id:"all8-"+l,textContent:"All "+top+"s",ariaLabel:"All sets "+top+" reps",onclick:()=>{padAt=null;setReps(l,Array(SETS).fill(top));if(!end&&current(day)===l)point(day,undone(day,l)||null);mark()}}),
         el("span",{className:"grow"}),el("button",{className:"btn",id:"form",textContent:FORM[l]?"Form":"Tip",onclick:()=>openForm(l)})),
-      on>=0&&keys(reps[on],n=>set(on,n)),
+      on>=0&&keys(reps[on],n=>set(on,n),l),
       resetOne(l,o));
   };
   return el("div",{className:"card"},el("div",{className:"step"},less,el("label",{},input,el("span",{textContent:o.unit})),more),rest());
@@ -203,31 +206,34 @@ function openLog(k,live){
 const logName=r=>r.cardio?"Cardio":info(r.l).name,logUnit=r=>r.cardio?"min":info(r.l).unit;
 // Changes to today's workout are kept as you make them, so closing the sheet loses nothing.
 function keepRow(r){if(!L.live)return;if(r.cardio)setValue("c:",r.on?r.w:0,L.day);else{setValue(r.l,r.on?r.w:"",L.day);if(r.reps)setReps(r.l,r.reps,L.day)}}
+const logDisc=(r,i,j)=>disc(r.reps[j],{id:"p-"+i+"-"+j,label:logName(r)+" set "+(j+1),top:topFor(r.l,r.w,L.date),guess:L.live?guess(r.l,r.w,j):0,sel:L.sel?.[0]===i&&L.sel[1]===j,onclick:()=>{L.sel=L.sel?.[0]===i&&L.sel[1]===j?null:[i,j];paintLog()}});
 function paintLog(){steady(()=>{
   $("log").replaceChildren(...L.rows.map((r,i)=>{
     const check=el("button",{className:"check"+(r.on?" on":""),id:"on-"+i,ariaLabel:logName(r)+(r.on?", done":", skipped"),onclick:()=>{r.on=!r.on;if(r.on&&r.w==null)r.w=0;L.sel=r.on&&!r.w?[i,"w"]:null;keepRow(r);paintLog()}},el("i"));check.setAttribute("aria-pressed",r.on);
     const sel=L.sel?.[0]===i?L.sel[1]:null,name=el("button",{className:"what grow"+(sel==="w"?" sel":""),id:"what-"+i,ariaLabel:logName(r)+", "+(r.on?r.w+" "+logUnit(r)+". Change":"skipped. Add it"),onclick:()=>{if(!r.on){r.on=true;r.w=r.w??0;keepRow(r)}L.sel=sel==="w"?null:[i,"w"];paintLog()}},
       el("b",{textContent:logName(r)}),el("small",{},r.on?el("strong",{textContent:r.w}):r.cardio?"Tap to add "+r.w+" min":"Skipped",r.on?" "+logUnit(r):""));
-    return el("div",{className:"logrow"+(r.on?"":" off"),id:"log-"+i},check,name,r.on&&r.reps&&el("div",{className:"sets"},r.reps.map((n,j)=>disc(n,{id:"p-"+i+"-"+j,label:logName(r)+" set "+(j+1),guess:L.live?TARGET:0,sel:sel===j,onclick:()=>{L.sel=sel===j?null:[i,j];paintLog()}}))));
+    return el("div",{className:"logrow"+(r.on?"":" off"),id:"log-"+i},check,name,r.on&&r.reps&&el("div",{className:"sets"},r.reps.map((n,j)=>logDisc(r,i,j))));
   }));
   paintDock();
 });if(L.sel)show("log-"+L.sel[0])}
 function paintDock(){
   const r=L.sel&&L.rows[L.sel[0]],how=L.sel?.[1],dock=$("dock");
   const some=L.rows.some(r=>r.on&&r.reps?.some(n=>n!=null)),open=L.live&&L.rows.some(r=>r.on&&r.reps?.includes(null));
-  if(!r)dock.replaceChildren(...(open?[el("p",{className:"mute",textContent:"Tap any set that wasn't 8. Grey 8s count too."})]:[]));
+  if(!r)dock.replaceChildren(...(open?[el("p",{className:"mute",textContent:"Tap any set that was different. Grey numbers count too."})]:[]));
   else if(how==="w"){
-    const inp=el("input",{id:"dock-w",inputMode:"decimal",value:r.w,ariaLabel:logName(r)+", "+logUnit(r),enterKeyHint:"done",autocomplete:"off",onfocus:()=>inp.select(),onkeydown:e=>{if(e.key==="Enter")inp.blur()},oninput:()=>{const w=num(inp.value);if(w==null)return;r.w=w;keepRow(r);$("what-"+L.sel[0]).querySelector("strong").textContent=w}});
-    const by=s=>r.cardio?5:stepFor(r.l,(r.w||0)+(s<0?-.1:0)),b=s=>{const x=hold(el("button",{id:"dock"+s}),()=>{r.w=round(Math.max(0,(r.w||0)+s*by(s)));inp.value=r.w;keepRow(r);$("what-"+L.sel[0]).querySelector("strong").textContent=r.w;name()});return x},lo=b(-1),hi=b(1);
+    // Grey numbers and colours can depend on the weight, so they follow it as it changes.
+    const i=L.sel[0],shown=()=>{$("what-"+i).querySelector("strong").textContent=r.w;if(RANGE[r.l])r.reps.forEach((n,j)=>$("p-"+i+"-"+j)?.replaceWith(logDisc(r,i,j)))};
+    const inp=el("input",{id:"dock-w",inputMode:"decimal",value:r.w,ariaLabel:logName(r)+", "+logUnit(r),enterKeyHint:"done",autocomplete:"off",onfocus:()=>inp.select(),onkeydown:e=>{if(e.key==="Enter")inp.blur()},oninput:()=>{const w=num(inp.value);if(w==null)return;r.w=w;keepRow(r);shown()}});
+    const by=s=>r.cardio?5:stepFor(r.l,(r.w||0)+(s<0?-.1:0)),b=s=>{const x=hold(el("button",{id:"dock"+s}),()=>{r.w=round(Math.max(0,(r.w||0)+s*by(s)));inp.value=r.w;keepRow(r);shown();name()});return x},lo=b(-1),hi=b(1);
     const name=()=>{lo.textContent="−"+by(-1);hi.textContent="+"+by(1)};name();
     dock.replaceChildren(el("b",{textContent:logName(r)}),el("div",{className:"step"},lo,el("label",{},inp,el("span",{textContent:logUnit(r)})),hi));
   }else dock.replaceChildren(el("b",{textContent:logName(r)+", set "+(how+1)}),keys(r.reps[how],n=>{
     r.reps[how]=n;keepRow(r);
     // On to the next set, then the next lift, so you can go straight down the list.
     const i=L.sel[0],nx=L.rows.findIndex((x,j)=>j>i&&x.on&&x.reps);L.sel=how+1<r.reps.length?[i,how+1]:nx>0?[nx,0]:null;paintLog();
-  }));
+  },r.l));
   $("log-foot").replaceChildren(...[
-    open&&el("button",{className:"btn",id:"log-plain",textContent:some?"Skip grey 8s":"Weights only",onclick:()=>saveLog(false)}),
+    open&&el("button",{className:"btn",id:"log-plain",textContent:some?"Skip grey sets":"Weights only",onclick:()=>saveLog(false)}),
     el("button",{className:"btn main grow",id:"log-save",textContent:L.live&&!sessions[L.k]?"Save workout":"Save changes",onclick:()=>saveLog(L.live)})].filter(Boolean));
 }
 function saveLog(fill){
@@ -235,7 +241,7 @@ function saveLog(fill){
   for(const r of L.rows){
     if(r.cardio||!r.on||r.w==null)continue;
     const v=lifts[r.l]={w:r.w};
-    if(r.reps&&(fill||r.reps.some(n=>n!=null))){const a=r.reps.map(n=>n??(fill?TARGET:0));if(a.some(Boolean))v.reps=a}
+    if(r.reps&&(fill||r.reps.some(n=>n!=null))){const a=r.reps.map((n,i)=>n??(fill?guess(r.l,r.w,i):0));if(a.some(Boolean))v.reps=a}
   }
   if(!date)return toast("Pick a date");
   if(date>today())return toast("That date hasn't happened yet");
@@ -270,7 +276,7 @@ function openForm(l){
   const o=info(l),f=FORM[l],b=o.bench,out=[];formLift=l;clockT=calm?1600:0;playing=!calm;
   if(f){
     const pp=el("button",{className:"text",textContent:playing?"Pause":"Play",onclick:()=>{playing=!playing;pp.textContent=playing?"Pause":"Play";run()}});
-    out.push(el("div",{className:"stage"},svgEl({id:"stage",viewBox:"0 0 200 150",role:"img","aria-label":o.name+" form, seen from the side"}),el("div",{className:"row"},el("b",{id:"move",className:"grow"}),pp)));
+    out.push(el("div",{className:"stage"},svgEl({id:"stage",viewBox:"0 0 200 150",role:"img","aria-label":o.name+" form, seen from the "+(f.front?"front":"side")}),el("div",{className:"row"},el("b",{id:"move",className:"grow"}),pp)));
   }
   if(b!=null)out.push(el("div",{className:"angle"},el("b",{textContent:f?.angle||(b===0?"Flat bench, 0°":b<0?"Bench tilted "+-b+"° head-down":"Bench at about "+b+"°")}),el("p",{className:"mute",textContent:"To check, open the iPhone Measure app, tap Level and rest your phone's long edge on the pad."})));
   if(f)out.push(el("ol",{},f.cues.map(c=>el("li",{textContent:c}))),el("p",{},el("b",{textContent:"Avoid: "}),f.avoid),el("p",{className:"mute",textContent:"Works "+f.works.toLowerCase()+"."+(f.note?" "+f.note+(/[.!]$/.test(f.note)?"":"."):"")}));
