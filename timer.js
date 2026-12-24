@@ -47,6 +47,7 @@ function drawTimer(){
     const n=count(d,l),r=restNow(d,l);
     $("tin").replaceChildren(el("div",{className:"row"},went&&el("span",{className:"clock",textContent:"Go"}),
       el("button",{className:"grow",id:"where",ariaLabel:"Show "+info(l).name,onclick:()=>{openLift=l;draw();show("lift-"+l)}},el("b",{textContent:info(l).name}),el("small",{textContent:n>=SETS?"Extra set":"Set "+(n+1)+" of "+SETS})),
+      r>0&&el("button",{className:"btn pods",id:"pods",ariaLabel:"Rest "+fmt(r)+" with the AirPods timer",onclick:startPods},pic()),
       el("button",{className:"btn main",id:"rest",textContent:r?"Rest "+fmt(r):"Last set done",onclick:r?start:()=>{advance(d,l,n);went=false;put(AT,at);draw()}})));
   }
 }
@@ -55,6 +56,29 @@ function start(){
   Object.assign(at,{day,lift:l,set:count(day,l),len:restNow(day,l),from:Date.now()});at.end=end=at.from+at.len*1000;went=false;padAt=null;put(AT,at);
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
   stayAwake(true);steady(draw);
+}
+// AIRPODS TIMER. iPhones pause web apps in the background, so a Shortcut called "Gym rest" does the waiting there and says "Go".
+// Speech follows your music's output. The Clock app's timer can also ring out of the phone's speaker, so it isn't used.
+const PODS="gymlog-pods",SHORTCUT="Gym rest";
+const pic=()=>{const s=document.createElement("span");s.className="podpic";s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="2"/><rect x="16.5" y="14" width="4.5" height="7" rx="2"/></svg>';return s};
+const runShortcut=s=>{location.href="shortcuts://run-shortcut?name="+encodeURIComponent(SHORTCUT)+"&input=text&text="+Math.max(1,Math.round(s))};
+function startPods(){
+  if(!read(PODS).on)return setupPods();
+  start();if(end)runShortcut((end-Date.now())/1000);
+}
+function setupPods(){
+  const li=(...k)=>el("li",{},...k),b=t=>el("strong",{textContent:t});
+  openSheet("AirPods timer",[
+    el("p",{textContent:"Says \"Go\" in your AirPods when your rest is up, even while you're in another app. Set it up once in Apple's Shortcuts app."}),
+    el("ol",{className:"steps"},
+      li("Tap ",b("Open Shortcuts")," below. It starts a new shortcut."),
+      li("Add the ",b("Wait")," action. Touch and hold its number, then pick ",b("Shortcut Input"),"."),
+      li("Add the ",b("Speak Text")," action and type ",b("Go"),"."),
+      li("Tap the name at the top and rename it to exactly ",b(SHORTCUT),"."),
+      li("Come back here and tap ",b("Test 5 seconds"),". Switch to another app and listen.")),
+    el("div",{className:"row"},el("button",{className:"btn grow",id:"pods-new",textContent:"Open Shortcuts",onclick:()=>{location.href="shortcuts://create-shortcut"}}),el("button",{className:"btn grow",id:"pods-test",textContent:"Test 5 seconds",onclick:()=>runShortcut(5)})),
+    el("p",{className:"mute",textContent:"With no AirPods connected, it plays from your phone. Skip and ±15 can't change a countdown that Shortcuts has already started."})
+  ],[el("button",{className:"btn main",id:"pods-on",textContent:"It works, use it",onclick:()=>{put(PODS,{on:true});closeSheet();toast("Tap the headphones to rest with it")}})]);
 }
 function adjust(s){end=Math.max(Date.now()+1000,end+s*1000);at.end=end;at.len=Math.max(at.len+s,(end-Date.now())/1000);put(AT,at);paint()}
 function finish(rang,counts=true){

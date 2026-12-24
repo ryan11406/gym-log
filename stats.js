@@ -87,7 +87,7 @@ function week(){
 function drawHistory(){
   const all=Object.entries(sessions).sort((a,b)=>b[0].localeCompare(a[0]));
   title("History",all.length?many(all.length,"workout"):"");
-  if(!all.length)return $("view").replaceChildren(el("div",{className:"empty"},el("b",{textContent:"No workouts yet"}),"Save one and it shows up here. You can fix or delete it any time."),backupBox());
+  if(!all.length)return $("view").replaceChildren(el("div",{className:"empty"},el("b",{textContent:"No workouts yet"}),"Save one and it shows up here. You can fix or delete it any time."),podsBox(),backupBox());
   const out=[calendar()],shown=allDays||openDay&&all.findIndex(([k])=>k===openDay)>=20?all:all.slice(0,20);let month="",list;
   for(const [k,s] of shown){
     const m=nice(s.date,{month:"long",year:"numeric"});
@@ -95,7 +95,7 @@ function drawHistory(){
     list.append(pastDay(k,s));
   }
   if(shown.length<all.length)out.push(el("button",{className:"btn wide",id:"older",textContent:"Show all "+all.length,onclick:()=>{allDays=true;draw()}}));
-  $("view").replaceChildren(...out,backupBox());
+  $("view").replaceChildren(...out,podsBox(),backupBox());
 }
 function pastDay(k,s){
   const shown=openDay===k,ids=order(s),ups=ids.filter(l=>{const p=prev(l,s.date);return p&&better(l,num(s.lifts[l].w),p.w)});
@@ -120,6 +120,10 @@ function calendar(){
     el("div",{className:"row"},el("b",{className:"grow",textContent:nice(m+"-01",{month:"long",year:"numeric"})}),el("button",{id:"cal-prev",className:"arrow",textContent:"‹",ariaLabel:"Previous month",onclick:()=>move(-1)}),el("button",{id:"cal-next",className:"arrow",textContent:"›",ariaLabel:"Next month",disabled:m>=now,onclick:()=>move(1)})),
     el("div",{className:"cells"},Array.from({length:7},(_,i)=>el("span",{className:"dow",ariaHidden:"true",textContent:new Date(2023,0,1+first+i).toLocaleDateString(undefined,{weekday:"narrow"})})),Array.from({length:lead},()=>el("span")),cells),
     el("p",{className:"key"},el("span",{className:"dotw"}),"Weights",el("span",{className:"dotl"}),"Legs",el("span",{className:"grow"}),many(Object.keys(by).length,"day")));
+}
+function podsBox(){
+  return el("section",{className:"backup"},el("h2",{className:"month",textContent:"AirPods timer"}),el("p",{className:"mute",textContent:"Hear your rest end while you're in another app."}),
+    el("button",{className:"btn wide",id:"pods-setup",textContent:read(PODS).on?"See setup":"Set up",onclick:setupPods}));
 }
 function backupBox(){
   const d=read(BACKUP).date,due=sinceBackup()>=4;
