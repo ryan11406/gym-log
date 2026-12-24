@@ -9,7 +9,7 @@ const RANGE={lateral:{top:15,low:10,floor:8,retry:20},cablelat:{top:15,low:10,fl
 const BIG={top:12,low:6,floor:5,retry:15,slow:true};
 // At the machine's heaviest setting, reps are the only way up.
 const MAXED={top:20,low:8,floor:5,retry:20,slow:true,max:true};
-const DAYS={w:{tab:"Weights",name:"Weights day",cardio:30},l:{tab:"Legs",name:"Leg day",cardio:40}};
+const DAYS={w:{tab:"Weights",name:"Weights day",cardio:30},l:{tab:"Legs",name:"Leg day",cardio:30}};
 
 /* ---------- Small helpers ---------- */
 const $=i=>document.getElementById(i);
@@ -45,6 +45,9 @@ newRests();
 // Your machines, once: leg extension and hamstring curl go up 20 at a time, leg press and calf press stop at 280. Change them under ⋯.
 function myMachines(){if(plan.added.machines)return;plan.step.legext=plan.step.hamcurl=20;plan.max.legpress=plan.max.calf=280;plan.added.machines=1;savePlan()}
 myMachines();
+// Leg day cardio went from 40 to 30 minutes, once. A time set after that stays.
+function legCardio(){if(plan.added.legcardio)return;delete plan.cardio.l;plan.added.legcardio=1;savePlan()}
+legCardio();
 const ALL=Object.assign({},MINE,...Object.values(LIBRARY));
 const info=l=>{const a=ALL[l]||plan.custom[l]||[l,"lb",90];return {name:a[0],unit:a[1],rest:plan.rest[l]||ALL[l]?.[2]||60,bench:FORM[l]?FORM[l].bench??null:a[3]??null,tip:a[4]}};
 const benchWord=d=>d===0?"Flat bench":d<0?"Bench "+-d+"° decline":"Bench "+d+"°";
@@ -218,7 +221,7 @@ function restore(text){
     for(const d in DAYS)if(Array.isArray(p[d]))plan[d]=[...new Set(p[d].filter(l=>ALL[l]||plan.custom[l]))];
     for(const [l,x] of of("rest"))if(x>=15&&x<=600)plan.rest[l]=x;
     for(const [d,x] of of("cardio"))if(DAYS[d]&&x>=5&&x<=180)plan.cardio[d]=x;
-    plan.added={...(p.added?.lateral?{lateral:1}:{}),...(p.added?.rests?{rests:1}:{}),...(p.added?.machines?{machines:1}:{})};addNew();newRests();myMachines();
+    plan.added={...(p.added?.lateral?{lateral:1}:{}),...(p.added?.rests?{rests:1}:{}),...(p.added?.machines?{machines:1}:{}),...(p.added?.legcardio?{legcardio:1}:{})};addNew();newRests();myMachines();legCardio();
   }
   savePlan();draw();
   toast(add?"Added "+many(add,"workout")+(kept?". Kept "+kept+" already here":""):"Everything in that backup is already here.",add?()=>{setSessions(was);plan=JSON.parse(wasPlan);savePlan();draw()}:null);
