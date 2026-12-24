@@ -108,18 +108,19 @@ function pastDay(k,s){
 function calendar(){
   const now=today().slice(0,7),m=calMonth||now,[y,mo]=m.split("-").map(Number),days=new Date(y,mo,0).getDate();
   let first=0;try{const L=new Intl.Locale(navigator.language);first=((L.getWeekInfo?L.getWeekInfo():L.weekInfo).firstDay)%7}catch(e){}
+  const off=new Set(m<now?[]:ahead(63).filter(x=>!x.kind).map(x=>x.d)),next=shift(now+"-01",31).slice(0,7);   // Planned rest days, through the end of next month
   const lead=(new Date(y,mo-1,1).getDay()-first+7)%7,by={};
   for(const [k,s] of Object.entries(sessions))if(s.date.startsWith(m))(by[s.date]=by[s.date]||[]).push(k);
   const move=n=>{calMonth=ymd(new Date(y,mo-1+n,1)).slice(0,7);steady(draw)};
   const cells=Array.from({length:days},(_,i)=>{
     const d=m+"-"+String(i+1).padStart(2,"0"),ks=by[d],kinds=ks?ks.map(k=>sessions[k].day):[];
-    const cls="cell"+(kinds.includes("w")?" w":"")+(kinds.includes("l")?" l":"")+(d===today()?" today":"");
-    return ks?el("button",{className:cls,textContent:i+1,ariaLabel:nice(d,FULL)+", "+kinds.map(k=>DAYS[k]?.name||"workout").join(" and "),onclick:()=>{openDay=ks[0];draw();show("past-"+ks[0],"center")}}):el("span",{className:cls,textContent:i+1});
+    const cls="cell"+(kinds.includes("w")?" w":"")+(kinds.includes("l")?" l":"")+(d===today()?" today":"")+(off.has(d)?" rest":"");
+    return ks?el("button",{className:cls,textContent:i+1,ariaLabel:nice(d,FULL)+", "+kinds.map(k=>DAYS[k]?.name||"workout").join(" and "),onclick:()=>{openDay=ks[0];draw();show("past-"+ks[0],"center")}}):el("span",{className:cls,textContent:i+1,...(off.has(d)?{role:"img",ariaLabel:nice(d,FULL)+", planned rest day"}:{})});
   });
   return el("section",{className:"cal"},
-    el("div",{className:"row"},el("b",{className:"grow",textContent:nice(m+"-01",{month:"long",year:"numeric"})}),el("button",{id:"cal-prev",className:"arrow",textContent:"‹",ariaLabel:"Previous month",onclick:()=>move(-1)}),el("button",{id:"cal-next",className:"arrow",textContent:"›",ariaLabel:"Next month",disabled:m>=now,onclick:()=>move(1)})),
+    el("div",{className:"row"},el("b",{className:"grow",textContent:nice(m+"-01",{month:"long",year:"numeric"})}),el("button",{id:"cal-prev",className:"arrow",textContent:"‹",ariaLabel:"Previous month",onclick:()=>move(-1)}),el("button",{id:"cal-next",className:"arrow",textContent:"›",ariaLabel:"Next month",disabled:m>=next,onclick:()=>move(1)})),
     el("div",{className:"cells"},Array.from({length:7},(_,i)=>el("span",{className:"dow",ariaHidden:"true",textContent:new Date(2023,0,1+first+i).toLocaleDateString(undefined,{weekday:"narrow"})})),Array.from({length:lead},()=>el("span")),cells),
-    el("p",{className:"key"},el("span",{className:"dotw"}),"Weights",el("span",{className:"dotl"}),"Legs",el("span",{className:"grow"}),many(Object.keys(by).length,"day")));
+    el("p",{className:"key"},el("span",{className:"dotw"}),"Weights",el("span",{className:"dotl"}),"Legs",off.size>0&&[el("span",{className:"dotr"}),"Rest"],el("span",{className:"grow"}),m<=now&&many(Object.keys(by).length,"day")));
 }
 function podsBox(){
   return el("section",{className:"backup"},el("h2",{className:"month",textContent:"AirPods timer"}),el("p",{className:"mute",textContent:"Hear your rest end while you're in another app."}),

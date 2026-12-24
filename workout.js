@@ -54,6 +54,7 @@ function drawWorkout(){
   const dirty=!!drafts[id()],tappedAny=Object.values(dayState(day).c).some(Boolean);
   $("view").replaceChildren(...[
     !editing&&isSaved()&&recap(),
+    !editing&&Object.keys(sessions).length>0&&aheadBox(),
     el("div",{className:"lifts"},plan[day].map(liftRow)),
     !plan[day].length&&el("p",{className:"mute",textContent:"No exercises here yet. Add your first one."}),
     el("div",{className:"row tools"},
@@ -61,6 +62,16 @@ function drawWorkout(){
       !editing&&plan[day].length>0&&el("button",{className:"btn grow",id:"edit",textContent:"Edit list",onclick:()=>{editing=true;openLift=null;draw();scrollTo(0,0)}})),
     !editing&&(dirty||tappedAny&&!sessions[id()])&&el("button",{className:"text wide",id:"discard",textContent:"Discard all changes",onclick:()=>{const k=id(),was=drafts[k],back=clearSets(day);delete drafts[k];put(DRAFT,drafts);draw();toast("All "+DAYS[day].tab.toLowerCase()+" changes discarded",()=>{if(was)drafts[k]=was;put(DRAFT,drafts);back();draw()})}})
   ].filter(Boolean));
+}
+// The next 7 days, with rest days. Tap it for the calendar.
+function aheadBox(){
+  const a=ahead(14),t=a[0],rest=a.slice(1).find(x=>!x.kind),go=a.slice(1).find(x=>x.kind),when=d=>d===a[1].d?"tomorrow":nice(d,{weekday:"long"});
+  // Yesterday was meant to be a workout and wasn't, in the middle of a run of training.
+  const on=trained(),y=ago(1),missed=!on.has(y)&&!restDue(on,y)&&(on.has(ago(2))||on.has(ago(3)));
+  const say=!t.kind?["Rest day.",DAYS[go.kind].tab+" next, "+when(go.d)]:t.moved?["Rest moved.","Next rest day is "+when(rest.d)]:missed?["Yesterday was your rest.","Next is "+when(rest.d)]:["Next rest day:",when(rest.d)];
+  return el("button",{className:"ahead"+(t.kind?"":" off"),id:"ahead",onclick:()=>{tab="history";openDay=calMonth=null;draw();scrollTo(0,0)}},
+    el("span",{className:"say"},el("b",{textContent:say[0]})," "+say[1]),
+    el("span",{className:"week"},a.slice(0,7).map((x,i)=>el("span",{className:x.done?"done":x.kind?"":"rest"},el("small",{textContent:i?nice(x.d,{weekday:"short"}):"Today"}),el("i",{textContent:x.kind?DAYS[x.kind].tab:"Rest"})))));
 }
 // What happened today, and what it means for next time.
 function recap(){
@@ -114,7 +125,7 @@ function card(l,o){
   const mark=()=>steady(()=>{
     const box=$("lift-"+l);if(!box||openLift!==l)return;
     box.querySelector(".line").replaceWith(liftRow(l).querySelector(".line"));$("more-"+l).replaceWith(rest());
-    label();$("save")?.replaceWith(savePill());drawTimer();
+    label();$("save")?.replaceWith(savePill());$("ahead")?.replaceWith(aheadBox());drawTimer();
   });
   // Remember what finished sets were done at, before the big number moves.
   const note=()=>{const n=doneSets(l).length,k=id()+l;if(!bumped||bumped.k!==k||bumped.n!==n)bumped={k,n,from:num(value(l))}};

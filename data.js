@@ -157,6 +157,33 @@ function dueDay(){
   return !s?"w":s.date===today()?s.day:s.day==="w"?"l":"w";
 }
 
+/* ---------- Rest days ----------
+   Nothing is stored. Rest days are worked out from the days you saved a workout, so working out on one or skipping a workout moves the rest by itself.
+   A day is rest after 3 workout days in a row, or once 5 of the 6 days before it had a workout. Kept to, that's 3 on, 1 off, 2 on, 1 off. */
+const TRAIN=5,IN_A_ROW=3;
+const shift=(d,n)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+n);return ymd(x)};
+function restDue(on,d){
+  const was=n=>on.has(shift(d,-n));let row=0,six=0;
+  while(row<IN_A_ROW&&was(row+1))row++;
+  for(let n=1;n<=6;n++)if(was(n))six++;
+  return row>=IN_A_ROW||six>=TRAIN;
+}
+const trained=()=>new Set(Object.values(sessions).map(s=>s.date));
+// Working out now, but not saved yet: a set counted, reps entered or cardio ticked. Changing a weight ahead of time doesn't count.
+const begun=()=>Object.keys(DAYS).find(d=>Object.values(at.date===today()&&at[d]?.c||{}).some(Boolean)||end&&at.day===d||Object.entries(drafts[id(d)]||{}).some(([k,v])=>k==="c:"?v>0:k.startsWith("r:")&&v.length));
+// Today and the days after it: {d, kind:"w" or "l", or null for rest}. done: saved today. moved: you worked out on a rest day.
+function ahead(n){
+  const on=trained(),out=[];let kind=dueDay();
+  for(let i=0;i<n;i++){
+    const d=shift(today(),i),rest=restDue(on,d),mine=i?[]:Object.keys(DAYS).filter(k=>sessions[d+"_"+k]),now=!i&&(mine.length||begun());
+    if(now||!rest){
+      if(mine.length)kind=mine.includes(kind)?kind:mine[0];
+      out.push({d,kind,done:mine.length>0,moved:!!now&&rest});on.add(d);kind=kind==="w"?"l":"w";
+    }else out.push({d,kind:null});
+  }
+  return out;
+}
+
 /* ---------- Backup: one file with everything. Restoring only adds what this phone doesn't have. ---------- */
 const sinceBackup=()=>{const d=read(BACKUP).date;return Object.values(sessions).filter(s=>!d||s.date>d).length};
 const bundle=()=>JSON.stringify({app:"gym-log",version:1,saved:today(),sessions,plan},null,1);
