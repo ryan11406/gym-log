@@ -3,7 +3,7 @@ const RANGES=[[28,"4 weeks"],[91,"3 months"],[0,"All time"]];
 let range=read(UI).range??0,measure="w";
 /* ---------- Trends ---------- */
 // Estimated one-rep max from the best set (Epley). It rises when you add reps, even while the weight stays put.
-const strength=v=>Math.max(...v.r.map(n=>n?v.w*(1+n/30):0));
+const strength=v=>Math.max(...v.r.map((n,i)=>n?(v.ws?.[i]??v.w)*(1+n/30):0));
 function inRange(l){
   const by={};for(const v of visits(l))by[v.d]=v;
   const all=Object.values(by).sort((a,b)=>a.d.localeCompare(b.d));if(!range)return all;
@@ -14,7 +14,7 @@ function change(l,a){
   if(!pv)return {say:"Saved once, "+nice(z.d)};
   if(diff)return {say:(diff>0?"Up ":"Down ")+Math.abs(diff)+" "+u,good:better(l,z.w,a[0].w)};
   // Same weight can still be progress, so compare reps across the visits at this weight.
-  const more=a[0].r&&z.r?total(z.r)-total(a[0].r):0;return more>0?{say:"Same weight, "+many(more,"more rep"),good:true}:{say:"Same weight"};
+  const more=a[0].r&&z.r?atMain(z)-atMain(a[0]):0;return more>0?{say:"Same weight, "+many(more,"more rep"),good:true}:{say:"Same weight"};
 }
 function drawTrends(){
   const seen=new Set(),groups=[["Weights",plan.w],["Legs",plan.l],["Other lifts",[...new Set(Object.values(sessions).flatMap(s=>Object.keys(s.lifts)))]]].map(([g,ids])=>[g,ids.filter(l=>visits(l).length&&!seen.has(l)&&seen.add(l)).map(l=>[l,inRange(l)]).filter(([,a])=>a.length)]).filter(([,r])=>r.length);
@@ -43,15 +43,15 @@ function spark(a){
 }
 function detail(l,a,o){
   const lifted=/^lb( each)?$/.test(o.unit),withReps=a.filter(v=>v.r),can=lifted&&withReps.length>1,est=can&&measure==="e",pts=est?withReps:a;
-  const best=a.reduce((m,v)=>better(l,v.w,m.w)||v.w===m.w&&(total(v.r)||0)>(total(m.r)||0)?v:m),ad=advice(l,visits(l).slice(-1)[0]),log=[...a].reverse();
+  const best=a.reduce((m,v)=>better(l,v.w,m.w)||v.w===m.w&&(atMain(v)||0)>(atMain(m)||0)?v:m),ad=advice(l,visits(l).slice(-1)[0]),log=[...a].reverse();
   return el("div",{className:"card"},
     can&&el("div",{className:"seg"},[["w","Weight"],["e","Estimated max"]].map(([m,t])=>{const b=el("button",{id:"measure-"+m,textContent:t,onclick:()=>{measure=m;steady(draw)}});b.setAttribute("aria-pressed",(est?"e":"w")===m);return b})),
     pts.length>1&&chart(l,pts,est?v=>Math.round(strength(v)):v=>v.w,o),
     est&&el("p",{className:"mute",textContent:"The most you could likely lift once, worked out from your best set. It counts extra reps as progress."}),
     ad&&el("p",{},el("b",{textContent:"Next time: "}),ad.btn[0].toLowerCase()+ad.btn.slice(1)),
-    el("p",{},el("b",{textContent:"Best: "}),best.w+" "+o.unit+(best.r?" × "+sayReps(best.r):"")+", "+nice(best.d)),
+    el("p",{},el("b",{textContent:"Best: "}),best.w+" "+o.unit+(best.ws?" ("+saySets(best.ws,best.r)+")":best.r?" × "+sayReps(best.r):"")+", "+nice(best.d)),
     el("table",{},el("thead",{},el("tr",{},["Date",o.unit,counted(o)?"Reps":""].filter(Boolean).map(t=>el("th",{textContent:t})))),
-      el("tbody",{},log.slice(0,8).map(v=>el("tr",{},el("td",{textContent:nice(v.d,v.d.slice(0,4)===today().slice(0,4)?undefined:{month:"short",day:"numeric",year:"2-digit"})}),el("td",{textContent:v.w}),counted(o)&&el("td",{textContent:v.r?sayReps(v.r):"–"}))))));
+      el("tbody",{},log.slice(0,8).map(v=>el("tr",{},el("td",{textContent:nice(v.d,v.d.slice(0,4)===today().slice(0,4)?undefined:{month:"short",day:"numeric",year:"2-digit"})}),el("td",{textContent:v.w}),counted(o)&&el("td",{textContent:v.ws?saySets(v.ws,v.r):v.r?sayReps(v.r):"–"}))))));
 }
 // Touch anywhere on a chart to read that day.
 function chart(l,a,val,o){
@@ -63,8 +63,8 @@ function chart(l,a,val,o){
   svg.innerHTML=g+`<text x="${X}" y="${H-4}">${nice(a[0].d)}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${nice(z.d)}</text><polyline points="${a.map(v=>x(v).toFixed(1)+","+y(val(v)).toFixed(1)).join(" ")}" class="ln"/>`
     +(a.length<16?a.slice(0,-1).map(v=>`<circle cx="${x(v)}" cy="${y(val(v))}" r="4" class="pt ring"/>`).join(""):"")+`<line y1="${T-4}" y2="${H-B}" class="hair" visibility="hidden"/><circle r="6" class="pt ring dot"/>`;
   const hair=svg.querySelector(".hair"),dot=svg.querySelector(".dot"),say=el("p",{className:"read",ariaLive:"polite"});let i=a.length-1;
-  const go=(n,on=true)=>{i=n;const v=a[i];dot.setAttribute("cx",x(v));dot.setAttribute("cy",y(val(v)));hair.setAttribute("x1",x(v));hair.setAttribute("x2",x(v));hair.setAttribute("visibility",on?"visible":"hidden");say.replaceChildren(el("b",{textContent:val(v)+" "+(val(v)===v.w?o.unit:"lb")}),(v.r?" × "+sayReps(v.r):"")+", "+nice(v.d,FULL));
-    if(val(v)!==v.w)say.replaceChildren(el("b",{textContent:val(v)+" lb"})," from "+v.w+" × "+Math.max(...v.r)+", "+nice(v.d,FULL))};
+  const go=(n,on=true)=>{i=n;const v=a[i];dot.setAttribute("cx",x(v));dot.setAttribute("cy",y(val(v)));hair.setAttribute("x1",x(v));hair.setAttribute("x2",x(v));hair.setAttribute("visibility",on?"visible":"hidden");say.replaceChildren(el("b",{textContent:val(v)+" "+(val(v)===v.w?o.unit:"lb")}),(v.ws?" ("+saySets(v.ws,v.r)+")":v.r?" × "+sayReps(v.r):"")+", "+nice(v.d,FULL));
+    if(val(v)!==v.w){const top=v.r.reduce((m,n,j)=>{const w=v.ws?.[j]??v.w,e=n?w*(1+n/30):0;return e>m.e?{e,w,n}:m},{e:-1});say.replaceChildren(el("b",{textContent:val(v)+" lb"})," from "+top.w+" × "+top.n+", "+nice(v.d,FULL))}};
   const rest=()=>go(a.length-1,false);
   svg.onpointerdown=svg.onpointermove=e=>{const b=svg.getBoundingClientRect(),px=(e.clientX-b.left)/b.width*W;go(a.reduce((m,v,n)=>Math.abs(x(v)-px)<Math.abs(x(a[m])-px)?n:m,0))};
   svg.onpointerleave=svg.onpointercancel=svg.onblur=rest;
@@ -102,7 +102,7 @@ function pastDay(k,s){
   return el("div",{className:"lift"+(shown?" open":""),id:"past-"+k},
     el("button",{className:"line",id:"pline-"+k,ariaExpanded:String(shown),onclick:()=>{openDay=shown?null:k;steady(draw);if(openDay)show("past-"+k)}},
       el("span",{className:"grow"},el("b",{textContent:nice(s.date,FULL)}),el("small",{},DAYS[s.day]?.name||"Workout", ups.length?", ":"",ups.length?el("span",{className:"good",textContent:"up on "+(ups.length>1?ups.length+" lifts":info(ups[0]).name.toLowerCase())}):", "+many(ids.length,"lift")))),
-    shown&&el("div",{className:"card"},el("ul",{className:"nums"},s.cardio?el("li",{},el("span",{textContent:"Cardio"}),el("b",{textContent:s.cardio+" min"})):"",ids.map(l=>el("li",{},el("span",{textContent:info(l).name}),el("b",{className:ups.includes(l)?"good":""},(s.lifts[l].w??"–")+" "+info(l).unit,s.lifts[l].reps?el("small",{textContent:" × "+sayReps(s.lifts[l].reps)}):"")))),
+    shown&&el("div",{className:"card"},el("ul",{className:"nums"},s.cardio?el("li",{},el("span",{textContent:"Cardio"}),el("b",{textContent:s.cardio+" min"})):"",ids.map(l=>el("li",{},el("span",{textContent:info(l).name}),el("b",{className:ups.includes(l)?"good":""},s.lifts[l].ws?saySets(s.lifts[l].ws,s.lifts[l].reps):(s.lifts[l].w??"–")+" "+info(l).unit,s.lifts[l].reps&&!s.lifts[l].ws?el("small",{textContent:" × "+sayReps(s.lifts[l].reps)}):"")))),
       el("button",{className:"btn",id:"day-edit",textContent:"Edit or delete",onclick:()=>openLog(k,false)})));
 }
 function calendar(){

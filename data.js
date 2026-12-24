@@ -46,35 +46,44 @@ const helped=o=>o.unit==="lb help";    // Assisted pull-ups: less is better.
 const stepFor=(l,w)=>plan.step[l]||(info(l).unit==="lb each"&&w<20?2.5:5);
 
 /* ---------- Past workouts ----------
-   A saved lift is {w, reps:[8,8,7]}. 0 is a set you skipped. Older saves have no reps, or full:true for "every set reached 8". */
+   A saved lift is {w, reps:[8,8,7]}. 0 is a set you skipped. If the weight changed between sets there is also ws:[50,55,55], and w is the best of them. Older saves have no reps, or full:true for "every set reached 8". */
 let past=null;
 function setSessions(all){if(!put(KEY,all))return false;sessions=all;past=null;return true}
 // Several changes in one write, so moving a workout to another date can't leave two copies behind.
 const commit=ch=>{const all={...sessions};for(const [k,s] of Object.entries(ch))if(s)all[k]=s;else delete all[k];return setSessions(all)};
-// Every visit to one lift, oldest first: {d, k, w, r}
+// Every visit to one lift, oldest first: {d, k, w, r, ws}
 function visits(l){
   if(!past){
     past={};
     for(const [k,s] of Object.entries(sessions).sort((a,b)=>a[1].date.localeCompare(b[1].date)||a[0].localeCompare(b[0])))
-      for(const [x,v] of Object.entries(s.lifts||{})){const w=num(v?.w);if(w!=null)(past[x]=past[x]||[]).push({d:s.date,k,w,r:v.reps||(v.full?Array(SETS).fill(TARGET):null)})}
+      for(const [x,v] of Object.entries(s.lifts||{})){const w=num(v?.w);if(w!=null)(past[x]=past[x]||[]).push({d:s.date,k,w,r:v.reps||(v.full?Array(SETS).fill(TARGET):null),ws:v.ws||null})}
   }
   return past[l]||[];
 }
 const prev=(l,date=today())=>visits(l).filter(p=>p.d<date).pop();
 const total=r=>r?r.reduce((x,n)=>x+(n||0),0):null;
+// Reps done at the visit's main weight, so an easier first set doesn't pad the total. And the first set at that weight.
+const atMain=v=>v.ws&&v.r?total(v.r.map((n,i)=>v.ws[i]===v.w?n:0)):total(v.r);
+const firstAt=v=>v.r?.[v.ws?Math.max(0,v.ws.indexOf(v.w)):0];
 const isFull=(r,top)=>!!r&&r.length>=SETS&&r.every(n=>n>=top);
 // Reps to reach on every set before going up from weight w. Counts visits before `date`, or up to and including it with `incl`.
 function topFor(l,w,date=today(),incl=false){
   const g=RANGE[l];if(!g)return TARGET;if(w==null)return g.top;
   const next=w+stepFor(l,w),v=visits(l).filter(v=>(incl?v.d<=date:v.d<date)&&v.w>w&&v.w<=next).pop();
-  return v?.r?.[0]&&v.r[0]<g.floor?g.retry:g.top;
+  return v&&firstAt(v)&&firstAt(v)<g.floor?g.retry:g.top;
 }
 // The grey number for a set you haven't filled in. In a range that's last time's reps, so a save without reps never counts as progress.
 function guess(l,w,i,date=today()){
   const g=RANGE[l];if(!g)return TARGET;
-  const p=prev(l,date);return p&&p.w===w&&p.r?.[i]||g.low;
+  const p=prev(l,date);return p&&(p.ws?.[i]??p.w)===w&&p.r?.[i]||g.low;
 }
 const sayReps=a=>a.map(n=>n||"–").join(", ");
+// "50 × 8, then 55 × 8, 7". Without reps: "50, 55, 55".
+function saySets(ws,r){
+  if(!r)return ws.join(", ");
+  const out=[];ws.slice(0,r.length).forEach((w,i)=>{if(i&&w===ws[i-1])out[out.length-1]+=", "+(r[i]||"–");else out.push(w+" × "+(r[i]||"–"))});
+  return out.map(s=>s.replace(/ /g,"\u00a0")).join(", then ");   // Wraps between weights, not inside one
+}
 const better=(l,a,b)=>helped(info(l))?a<b:a>b;
 
 // WHAT TO TRY NEXT. Work between 5 and 8 reps, or the lift's own RANGE: all 8s means go up, under 5 on the first set or no progress in 3 visits means ease off.
@@ -82,12 +91,13 @@ function advice(l,p=prev(l)){
   const o=info(l);if(!p||!p.r||!counted(o))return null;
   const up=stepFor(l,p.w),down=stepFor(l,p.w-.1),harder=helped(o)?Math.max(0,p.w-up):p.w+up,easier=helped(o)?p.w+down:p.w-down;
   const g=RANGE[l],top=topFor(l,p.w,p.d,true),floor=g?.floor||FLOOR;
-  if(isFull(p.r,top))return harder===p.w?null:{to:harder,up:true,row:"All "+top+"s. Go "+(helped(o)?"down":"up")+" to "+harder,btn:"Go "+(helped(o)?"down":"up")+" to "+harder,why:g?"Expect about "+g.low+" reps at first. Build back to "+g.top+".":"Fewer reps at first is fine. Build back to 8."};
+  if(!p.ws&&isFull(p.r,top))return harder===p.w?null:{to:harder,up:true,row:"All "+top+"s. Go "+(helped(o)?"down":"up")+" to "+harder,btn:"Go "+(helped(o)?"down":"up")+" to "+harder,why:g?"Expect about "+g.low+" reps at first. Build back to "+g.top+".":"Fewer reps at first is fine. Build back to 8."};
   if(easier<=0)return null;
-  if(p.r[0]&&p.r[0]<floor)return {to:easier,row:"That was heavy. Try "+easier,btn:"Ease off to "+easier,why:"You got "+p.r[0]+" on your first set. "+(g?"Build to "+g.retry+"s there, then come back.":"Aim for at least 5.")};
+  const first=firstAt(p);
+  if(first&&first<floor)return {to:easier,row:"That was heavy. Try "+easier,btn:"Ease off to "+easier,why:"You got "+first+" on your first set"+(p.ws?" at "+p.w:"")+". "+(g?"Build to "+g.retry+"s there, then come back.":"Aim for at least 5.")};
   if(g&&isFull(p.r,g.top))return null;   // Building from 15 to 20 is slow. Don't call that stuck.
   const run=visits(l).filter(v=>v.d<=p.d).slice(-3);
-  if(run.length===3&&run.every(v=>v.w===p.w&&v.r)&&total(run[2].r)<=total(run[0].r))return {to:easier,row:"Stuck for 3 workouts. Try "+easier,btn:"Ease off to "+easier,why:"No extra reps in 3 workouts. Get all "+(g?.top||TARGET)+"s there, then come back."};
+  if(run.length===3&&run.every(v=>v.w===p.w&&v.r&&!v.ws)&&total(run[2].r)<=total(run[0].r))return {to:easier,row:"Stuck for 3 workouts. Try "+easier,btn:"Ease off to "+easier,why:"No extra reps in 3 workouts. Get all "+(g?.top||TARGET)+"s there, then come back."};
   return null;
 }
 
@@ -105,6 +115,20 @@ function setValue(l,v,d=day){
 }
 const repsOf=(l,d=day)=>{const dr=drafts[id(d)],a=dr&&dr["r:"+l]!==undefined?dr["r:"+l]:sessions[id(d)]?.lifts[l]?.reps;return a?.length?a:null};
 const setReps=(l,a,d=day)=>setValue("r:"+l,a.some(n=>n!=null)?a:[],d);
+// WEIGHT PER SET. The big number is every set's weight unless a set has its own: [null,55,55] means set 1 follows the big number.
+const ownW=(l,d=day)=>{const dr=drafts[id(d)],s=sessions[id(d)]?.lifts[l],a=dr&&dr["s:"+l]!==undefined?dr["s:"+l]:s?.ws?.map(x=>x===s.w?null:x);return Array.from({length:SETS},(_,i)=>a?.[i]??null)};
+const setW=(l,i,d=day)=>ownW(l,d)[i]??num(value(l,d));
+// Every set's weight, or null when they're all the same.
+const mixed=(l,d=day)=>{const a=ownW(l,d);return a.some(x=>x!=null)?a.map(x=>x??num(value(l,d))??0):null};
+// Keeps the big number in use by at least one set, and drops a set's own weight once it matches.
+function tidy(w,a){
+  if(w==null)w=a.find(x=>x!=null)??null;
+  if(a.every(x=>x!=null))w=a[0];
+  return [w,a.map(x=>x===w?null:x)];
+}
+function setOwn(l,w,a,d=day){const [b,x]=tidy(w,a);setValue(l,b??"",d);setValue("s:"+l,x.some(n=>n!=null)?x:[],d);return b}
+const bestOf=(l,ws)=>ws.reduce((m,w)=>better(l,w,m)?w:m);
+const whichSets=a=>(a.length>1?"sets ":"set ")+listed(a.map(i=>i+1));
 const entered=a=>a?a.filter(n=>n!=null).length:0;
 const cardioOf=(d=day)=>{const dr=drafts[id(d)];return dr&&dr["c:"]!==undefined?dr["c:"]:sessions[id(d)]?.cardio||0};
 const isSaved=(d=day)=>!!sessions[id(d)]&&!drafts[id(d)];
@@ -133,7 +157,7 @@ function restore(text){
   const was=sessions,wasPlan=JSON.stringify(plan),all={...sessions};let add=0,kept=0;
   for(const s of Object.values(b.sessions)){
     if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s.date)||!DAYS[s.day]||!s.lifts||typeof s.lifts!=="object")continue;
-    const lifts={};for(const [l,v] of Object.entries(s.lifts)){const w=num(v?.w);if(w!=null&&/^[a-z0-9]{1,24}$/i.test(l)){lifts[l]={w};if(Array.isArray(v.reps)&&v.reps.length<=6&&v.reps.every(n=>Number.isInteger(n)&&n>=0&&n<=99))lifts[l].reps=v.reps;else if(v.full===true)lifts[l].full=true}}
+    const lifts={};for(const [l,v] of Object.entries(s.lifts)){const w=num(v?.w);if(w!=null&&/^[a-z0-9]{1,24}$/i.test(l)){lifts[l]={w};if(Array.isArray(v.reps)&&v.reps.length<=6&&v.reps.every(n=>Number.isInteger(n)&&n>=0&&n<=99))lifts[l].reps=v.reps;else if(v.full===true)lifts[l].full=true;if(Array.isArray(v.ws)&&v.ws.length>=2&&v.ws.length<=6&&v.ws.every(n=>typeof n==="number"&&n>=0&&n<=2000)&&v.ws.includes(w))lifts[l].ws=v.ws}}
     const k=s.date+"_"+s.day;if(!Object.keys(lifts).length)continue;
     if(all[k]){kept++;continue}
     all[k]={date:s.date,day:s.day,lifts,...(s.cardio>0&&s.cardio<=600?{cardio:+s.cardio}:{})};add++;

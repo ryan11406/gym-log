@@ -27,6 +27,8 @@ function restNow(d,l){
   const nx=undone(d,l);if(!nx)return 0;
   const a=muscles(l),b=muscles(nx);return a.length&&b.length&&!a.some(m=>b.includes(m))?Math.min(full,60):full;
 }
+// Says the weight only when it changes between sets.
+const atW=(l,i,d)=>mixed(l,d)?" at "+setW(l,i,d):"";
 function drawTimer(){
   const on=!!end,d=on?at.day:day,l=on?at.lift:current(d),box=$("timer"),done=!on&&!l&&allDone(d);
   box.hidden=!on&&(tab!=="workout"||editing||!plan[d].length||!l&&!done||isSaved(d)&&(done||!openLift));
@@ -36,17 +38,17 @@ function drawTimer(){
   if(on){
     const o=info(l),set=at.set??count(d,l),nx=undone(d,l),reps=repsOf(l,d)||[];
     $("tin").replaceChildren(el("div",{className:"row"},
-      el("span",{className:"grow"},el("span",{className:"clock",id:"clock"}),el("small",{textContent:set+1<SETS?"Then set "+(set+2)+" of "+SETS:nx?"Then "+info(nx).name:"Last one"})),
+      el("span",{className:"grow"},el("span",{className:"clock",id:"clock"}),el("small",{textContent:set+1<SETS?"Then set "+(set+2)+(atW(l,set+1,d)||" of "+SETS):nx?"Then "+info(nx).name:"Last one"})),
       el("button",{className:"btn adj",id:"less",textContent:"−15",ariaLabel:"15 seconds less",onclick:()=>adjust(-15)}),el("button",{className:"btn adj",id:"more",textContent:"+15",ariaLabel:"15 seconds more",onclick:()=>adjust(15)}),
       el("button",{className:"btn",id:"stop",textContent:"Skip",onclick:skip})),
       counted(o)&&set<SETS&&el("div",{className:"chips",role:"group",ariaLabel:"Reps you got on "+o.name+" set "+(set+1)},el("span",{textContent:"Set "+(set+1)+" reps"}),
-        (RANGE[l]?Array.from({length:6},(_,i)=>topFor(l,num(value(l,d)))-5+i):[4,5,6,7,8,9]).map(n=>{const b=el("button",{id:"chip-"+n,textContent:n,onclick:()=>{const a=Array.from({length:SETS},(_,i)=>reps[i]??null);a[set]=a[set]===n?null:n;padAt=null;setReps(l,a,d);steady(draw)}});b.setAttribute("aria-pressed",reps[set]===n);return b})));
+        (RANGE[l]?Array.from({length:6},(_,i)=>topFor(l,setW(l,set,d))-5+i):[4,5,6,7,8,9]).map(n=>{const b=el("button",{id:"chip-"+n,textContent:n,onclick:()=>{const a=Array.from({length:SETS},(_,i)=>reps[i]??null);a[set]=a[set]===n?null:n;padAt=null;setReps(l,a,d);steady(draw)}});b.setAttribute("aria-pressed",reps[set]===n);return b})));
     paint();
   }else if(done)$("tin").replaceChildren(el("div",{className:"row"},el("span",{className:"grow"},el("b",{textContent:"All lifts done"}),el("small",{textContent:"Check your reps, then save"})),el("button",{className:"btn main",id:"finish",textContent:"Save",onclick:()=>openLog(id(),true)})));
   else{
     const n=count(d,l),r=restNow(d,l);
     $("tin").replaceChildren(el("div",{className:"row"},went&&el("span",{className:"clock",textContent:"Go"}),
-      el("button",{className:"grow",id:"where",ariaLabel:"Show "+info(l).name,onclick:()=>{openLift=l;draw();show("lift-"+l)}},el("b",{textContent:info(l).name}),el("small",{textContent:n>=SETS?"Extra set":"Set "+(n+1)+" of "+SETS})),
+      el("button",{className:"grow",id:"where",ariaLabel:"Show "+info(l).name,onclick:()=>{openLift=l;draw();show("lift-"+l)}},el("b",{textContent:info(l).name}),el("small",{textContent:n>=SETS?"Extra set":"Set "+(n+1)+(atW(l,n,d)||" of "+SETS)})),
       r>0&&el("button",{className:"btn pods",id:"pods",ariaLabel:"Rest "+fmt(r)+" with the AirPods timer",onclick:startPods},pic()),
       el("button",{className:"btn main",id:"rest",textContent:r?"Rest "+fmt(r):"Last set done",onclick:r?start:()=>{advance(d,l,n);went=false;put(AT,at);draw()}})));
   }
