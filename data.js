@@ -35,6 +35,9 @@ function addNew(){
   plan.added.lateral=1;savePlan();
 }
 addNew();
+// The shorter rests replace any set by hand before them, once. Rests changed after that stay.
+function newRests(){if(plan.added.rests)return;plan.rest={};plan.added.rests=1;savePlan()}
+newRests();
 const ALL=Object.assign({},MINE,...Object.values(LIBRARY));
 const info=l=>{const a=ALL[l]||plan.custom[l]||[l,"lb",90];return {name:a[0],unit:a[1],rest:plan.rest[l]||ALL[l]?.[2]||60,bench:FORM[l]?FORM[l].bench??null:a[3]??null,tip:a[4]}};
 const benchWord=d=>d===0?"Flat bench":d<0?"Bench "+-d+"° decline":"Bench "+d+"°";
@@ -172,7 +175,7 @@ function restore(text){
     for(const d in DAYS)if(Array.isArray(p[d]))plan[d]=[...new Set(p[d].filter(l=>ALL[l]||plan.custom[l]))];
     for(const [l,x] of of("rest"))if(x>=15&&x<=600)plan.rest[l]=x;
     for(const [d,x] of of("cardio"))if(DAYS[d]&&x>=5&&x<=180)plan.cardio[d]=x;
-    plan.added=p.added?.lateral?{lateral:1}:{};addNew();
+    plan.added={...(p.added?.lateral?{lateral:1}:{}),...(p.added?.rests?{rests:1}:{})};addNew();newRests();
   }
   savePlan();draw();
   toast(add?"Added "+many(add,"workout")+(kept?". Kept "+kept+" already here":""):"Everything in that backup is already here.",add?()=>{setSessions(was);plan=JSON.parse(wasPlan);savePlan();draw()}:null);
