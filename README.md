@@ -2,11 +2,12 @@
 
 A Home Screen web app, hosted on GitHub Pages. It remembers last time's weights, suggests what to try next, saves a whole workout from one sheet, and charts each lift. It also has an animated form guide with bench angles, a rest timer that follows the workout, editable history, weekly sets per muscle, and backup and restore.
 
-- `exercises.js`: the exercise list. `form.js`: the animations. `data.js`: saved data, suggestions, backup. `workout.js`: the Workout screen and every sheet. `stats.js`: Trends and History. `timer.js`: the rest timer. `app.js`: startup, loads last.
+- `exercises.js`: the exercise list. `form3d.js`: the 3D form guide, with its files in `3d/`. `form.js`: the form tips, plus the drawing used for forearm curls and whenever the 3D files can't load. `data.js`: saved data, suggestions, backup. `workout.js`: the Workout screen and every sheet. `stats.js`: Trends and History. `timer.js`: the rest timer. `app.js`: startup, loads last.
 - Most lifts work between 5 and 8 reps. Lifts with their own range, like lateral raises at 10 to 15, are in `RANGE` in `data.js`.
 - Big jumps between weights (15 lb or more, over 10%) mean building to 12 reps first. At a machine's heaviest setting, reps build to 20. Both are set under ⋯.
 - Rest days are worked out from the saved workouts, never stored: rest after 3 days in a row, or once 5 of the last 6 days had a workout. See `restDue` and `ahead` in `data.js`.
 - Tap a set to give it its own weight. The heaviest set is what trends and next time's suggestion use.
 - The headphones button runs an iPhone Shortcut named "Gym rest" (Wait for the Shortcut Input, then Speak Text), because web apps are paused in the background.
-- After changing any file, raise the number in `sw.js`, or phones keep the old copy.
+- After changing any file, raise the number in `sw.js`, or phones keep the old copy. If anything in `3d/` changes, also raise the number in `gym-log-3d-1`, in both `sw.js` and `form3d.js`, and keep `3d/files.json` in step.
+- The 3D bodies come from [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) (MIT, see `3d/LICENSE.txt`). `3d/player.js` is its web player bundled with three.js r188 by esbuild.
 - Weights are saved only in the browser on your phone. No personal data belongs in this repo.

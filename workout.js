@@ -201,7 +201,7 @@ function openSheet(name,body,foot=[],closed=null,close="Close"){
   $("s-title").focus();$("s-body").scrollTop=0;
 }
 const closeSheet=()=>$("sheet").close();
-$("sheet").onclose=()=>{const f=onSheetClose;onSheetClose=null;formLift=null;$("sheet").className="";f?.();draw()};
+$("sheet").onclose=()=>{const f=onSheetClose;onSheetClose=null;formLift=null;stop3d();$("sheet").className="";f?.();draw()};
 $("s-close").onclick=closeSheet;$("p-close").onclick=()=>$("picker").close();
 for(const d of [$("sheet"),$("picker")])d.onclick=e=>{if(e.target===d&&e.clientY&&e.clientY<d.getBoundingClientRect().top)d.close()};
 
@@ -323,15 +323,18 @@ function frame(now){
 }
 const run=()=>{if(looping)return;looping=true;requestAnimationFrame(n=>{lastT=n;frame(n)})};
 function openForm(l){
-  const o=info(l),f=FORM[l],b=o.bench,out=[];formLift=l;clockT=calm?1600:0;playing=!calm;
+  const o=info(l),f=FORM[l],b=o.bench,out=[];let in3d=!!CLIPS[l],box=null,fail=null;formLift=l;clockT=calm?1600:0;playing=!calm;
   if(f){
-    const pp=el("button",{className:"text",textContent:playing?"Pause":"Play",onclick:()=>{playing=!playing;pp.textContent=playing?"Pause":"Play";run()}});
-    out.push(el("div",{className:"stage"},svgEl({id:"stage",viewBox:"0 0 200 150",role:"img","aria-label":o.name+" form, seen from the "+(f.front?"front":"side")}),el("div",{className:"row"},el("b",{id:"move",className:"grow"}),pp)));
+    const pp=el("button",{className:"text",textContent:playing?"Pause":"Play",onclick:()=>{playing=!playing;pp.textContent=playing?"Pause":"Play";if(in3d)playing?player?.play():stop3d();else run()}});
+    const drawing=()=>svgEl({id:"stage",viewBox:"0 0 200 150",role:"img","aria-label":o.name+" form, seen from the "+(f.front?"front":"side")});
+    if(in3d){box=el("div",{className:"body3d",role:"img",ariaLabel:o.name+" form, shown on a 3D body"},el("small",{className:"wait",textContent:"Loading…"}));fail=()=>{in3d=false;box.replaceWith(drawing());run()}}
+    out.push(el("div",{className:"stage"},box||drawing(),el("div",{className:"row"},el("b",{id:"move",className:"grow"}),pp)));
   }
   if(b!=null)out.push(el("div",{className:"angle"},el("b",{textContent:f?.angle||(b===0?"Flat bench, 0°":b<0?"Bench tilted "+-b+"° head-down":"Bench at about "+b+"°")}),el("p",{className:"mute",textContent:"To check, open the iPhone Measure app, tap Level and rest your phone's long edge on the pad."})));
   if(f)out.push(el("ol",{},f.cues.map(c=>el("li",{textContent:c}))),el("p",{},el("b",{textContent:"Avoid: "}),f.avoid),el("p",{className:"mute",textContent:"Works "+f.works.toLowerCase()+"."+(f.note?" "+f.note+(/[.!]$/.test(f.note)?"":"."):"")}));
   else out.push(el("p",{textContent:o.tip||"You added this one, so there's no tip for it. You can write your own note in its options."}));
-  openSheet(o.name,out);if(f)run();
+  openSheet(o.name,out);
+  if(in3d)show3d(l,box,fail);else if(f)run();
 }
 
 /* ---------- Exercise picker ---------- */
