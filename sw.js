@@ -1,5 +1,5 @@
 // Opens from the phone's copy, so it works with no signal. Change this number whenever any app file changes.
-const CACHE = 'gym-log-27';
+const CACHE = 'gym-log-28';
 const FONTS = 'gym-log-fonts';
 // The 3D bodies and machines, about 12 MB. Kept when the app updates. If anything in 3d/ changes, change this name here and in form3d.js.
 const BODIES = 'gym-log-3d-1';

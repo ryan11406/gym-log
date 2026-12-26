@@ -112,7 +112,7 @@ const skip=()=>finish(false,!fresh());
 // PICK THE SET. For a tap you didn't mean, a tap you forgot, or a timer that has moved on to the next lift.
 function openSets(){
   const on=!!end,d=on?at.day:day,l0=on?at.lift:current(d),i0=on?at.set:l0?setAt(d,l0):-1;
-  openSheet(on?"Resting after":"Set you're on",[
+  openSheet(on?"Resting after":"Next set",[
     el("div",{id:"pickset"},plan[d].map(l=>{
       const n=Math.min(SETS,count(d,l));
       return el("div",{className:"setrow"},el("span",{className:"grow"},el("b",{textContent:info(l).name}),el("small",{textContent:n>=SETS?"Done":n?n+" of "+SETS+" done":"Not started"})),
