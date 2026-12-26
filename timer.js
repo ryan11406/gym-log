@@ -7,7 +7,11 @@ const tapped=(d,l)=>dayState(d).c[l]||0;
 const count=(d,l)=>Math.max(tapped(d,l),entered(repsOf(l,d)));
 const undone=(d,from)=>{const a=plan[d],i=a.indexOf(from),ok=l=>l!==from&&count(d,l)<SETS;return a.slice(i+1).find(ok)||a.find(ok)};
 function current(d){const s=dayState(d);if(!plan[d].includes(s.l))s.l=plan[d].find(l=>count(d,l)<SETS)||null;return s.l}
-const point=(d,l)=>{dayState(d).l=l;put(AT,at)};
+const point=(d,l)=>{const s=dayState(d);if(s.l!==l)delete s.pick;s.l=l;put(AT,at)};
+// The set you're on, counting from 0. It follows the count, unless you picked a set that already has reps.
+const setAt=(d,l)=>{const p=dayState(d).pick;return p?.l===l?p.i:count(d,l)};
+// Put a day on one set of one lift: the sets before it are done, that one and the rest aren't. Reps you've entered stay.
+function aim(d,l,i){const s=dayState(d);s.l=l;s.c[l]=Math.min(SETS,i);delete s.pick;if(count(d,l)!==i)s.pick={l,i}}
 const allDone=d=>plan[d].length>0&&plan[d].every(l=>count(d,l)>=SETS);
 const typing=()=>!!document.activeElement?.matches("#view input");
 // Forget the sets counted for a day, and stop a rest that belongs to it. Returns a way to bring the count back.
@@ -18,25 +22,28 @@ function clearSets(d){
   return ()=>{at[d]=JSON.parse(was);put(AT,at)};
 }
 function advance(d,l,set){
-  const s=dayState(d);s.c[l]=Math.min(SETS,Math.max(tapped(d,l),set+1));
+  const s=dayState(d);delete s.pick;s.c[l]=Math.min(SETS,Math.max(tapped(d,l),set+1));
   if(count(d,l)>=SETS){s.l=undone(d,l)||null;if(openLift===l&&d===day&&!typing())openLift=s.l}
 }
 // After a lift's last set you're changing stations. If the next lift uses different muscles, 45 seconds is plenty.
-function restNow(d,l){
-  const full=info(l).rest;if(count(d,l)!==SETS-1)return full;
+function restNow(d,l,set=setAt(d,l)){
+  const full=info(l).rest;if(set!==SETS-1)return full;
   const nx=undone(d,l);if(!nx)return 0;
   const a=muscles(l),b=muscles(nx);return a.length&&b.length&&!a.some(m=>b.includes(m))?Math.min(full,45):full;
 }
 // Says the weight only when it changes between sets.
 const atW=(l,i,d)=>mixed(l,d)?" at "+setW(l,i,d):"";
 // One tap to log the reps for the set you just did.
-function repChips(d,l,set){
+function repChips(d,l,set,named){
   const o=info(l),reps=repsOf(l,d)||[],w=setW(l,set,d),g=rangeFor(l,w),top=topFor(l,w);if(!counted(o)||set>=SETS)return "";
   // Where reps climb slowly, start the buttons just under last time's number.
   const from=!g?4:g.slow?Math.max(1,Math.min(top-5,guess(l,w,set)-2)):top-5;
-  return el("div",{className:"chips",role:"group",ariaLabel:"Reps you got on "+o.name+" set "+(set+1)},el("span",{textContent:"Set "+(set+1)+" reps"}),
-    Array.from({length:6},(_,i)=>i+from).map(n=>{const b=el("button",{id:"chip-"+n,className:n>=top?"win":"",textContent:n,onclick:()=>{const a=Array.from({length:SETS},(_,i)=>reps[i]??null);a[set]=a[set]===n?null:n;padAt=null;setReps(l,a,d);steady(draw)}});b.setAttribute("aria-pressed",reps[set]===n);return b}));
+  return el("div",{className:"chips",role:"group",ariaLabel:"Reps you got on "+o.name+" set "+(set+1)},el("span",{textContent:named?"Reps":"Set "+(set+1)+" reps"}),
+    Array.from({length:6},(_,i)=>i+from).map(n=>{const b=el("button",{id:"chip-"+n,className:n>=top?"win":"",textContent:n,onclick:()=>{const a=Array.from({length:SETS},(_,i)=>reps[i]??null);if(end&&!at.rep)at.rep={was:a[set]};a[set]=a[set]===n?null:n;padAt=null;setReps(l,a,d);steady(draw)}});b.setAttribute("aria-pressed",reps[set]===n);return b}));
 }
+// What the timer is on. Tap it to pick another set or lift.
+const where=(name,sub)=>el("button",{className:"grow",id:"where",ariaLabel:name+(sub?", "+sub:"")+". Change",onclick:openSets},el("span",{className:"grow"},el("b",{textContent:name}),sub&&el("small",{textContent:sub})),chev());
+const chev=()=>{const s=document.createElement("span");s.className="chev";s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5-5 5 5M7 14l5 5 5-5"/></svg>';return s};
 function drawTimer(){
   const on=!!end,d=on?at.day:day,l=on?at.lift:current(d),box=$("timer"),done=!on&&!l&&allDone(d);
   box.hidden=!on&&(tab!=="workout"||editing||!plan[d].length||!l&&!done||isSaved(d)&&(done||!openLift));
@@ -49,20 +56,21 @@ function drawTimer(){
       el("span",{className:"grow"},el("span",{className:"clock",id:"clock"}),el("small",{textContent:set+1<SETS?"Then set "+(set+2)+(atW(l,set+1,d)||" of "+SETS):nx?"Then "+info(nx).name:"Last one"})),
       el("button",{className:"btn adj",id:"less",textContent:"−15",ariaLabel:"15 seconds less",onclick:()=>adjust(-15)}),el("button",{className:"btn adj",id:"more",textContent:"+15",ariaLabel:"15 seconds more",onclick:()=>adjust(15)}),
       el("button",{className:"btn",id:"stop",textContent:"Skip",onclick:skip})),
-      repChips(d,l,set));
+      where(info(l).name+", set "+(set+1)),
+      repChips(d,l,set,true));
     paint();
-  }else if(done)$("tin").replaceChildren(el("div",{className:"row"},el("span",{className:"grow"},el("b",{textContent:"All lifts done"}),el("small",{textContent:"Check your reps, then save"})),el("button",{className:"btn main",id:"finish",textContent:"Save",onclick:()=>openLog(id(),true)})),at.last?.day===d&&plan[d].includes(at.last.l)?repChips(d,at.last.l,at.last.set):"");
+  }else if(done)$("tin").replaceChildren(el("div",{className:"row"},where("All lifts done","Check your reps, then save"),el("button",{className:"btn main",id:"finish",textContent:"Save",onclick:()=>openLog(id(),true)})),at.last?.day===d&&plan[d].includes(at.last.l)?repChips(d,at.last.l,at.last.set):"");
   else{
-    const n=count(d,l),r=restNow(d,l);
+    const n=setAt(d,l),r=restNow(d,l);
     $("tin").replaceChildren(el("div",{className:"row"},went&&el("span",{className:"clock",textContent:"Go"}),
-      el("button",{className:"grow",id:"where",ariaLabel:"Show "+info(l).name,onclick:()=>{openLift=l;draw();show("lift-"+l)}},el("b",{textContent:info(l).name}),el("small",{textContent:n>=SETS?"Extra set":"Set "+(n+1)+(atW(l,n,d)||" of "+SETS)})),
+      where(info(l).name,n>=SETS?"Extra set":"Set "+(n+1)+(atW(l,n,d)||" of "+SETS)),
       r>0&&el("button",{className:"btn pods",id:"pods",ariaLabel:"Rest "+fmt(r)+" with the AirPods timer",onclick:startPods},pic()),
       el("button",{className:"btn main",id:"rest",textContent:r?"Rest "+fmt(r):"Last set done",onclick:r?start:()=>{at.last={day:d,l,set:n};advance(d,l,n);went=false;put(AT,at);draw()}})));
   }
 }
 function start(){
   const l=current(day);if(!l)return;
-  Object.assign(at,{day,lift:l,set:count(day,l),len:restNow(day,l),from:Date.now()});at.end=end=at.from+at.len*1000;went=false;padAt=null;put(AT,at);
+  Object.assign(at,{day,lift:l,set:setAt(day,l),len:restNow(day,l),from:Date.now(),pods:false,rep:null});at.end=end=at.from+at.len*1000;went=false;padAt=null;put(AT,at);
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
   stayAwake(true);steady(draw);
 }
@@ -73,7 +81,7 @@ const pic=()=>{const s=document.createElement("span");s.className="podpic";s.inn
 const runShortcut=s=>{location.href="shortcuts://run-shortcut?name="+encodeURIComponent(SHORTCUT)+"&input=text&text="+Math.max(1,Math.round(s))};
 function startPods(){
   if(!read(PODS).on)return setupPods();
-  start();if(end)runShortcut((end-Date.now())/1000);
+  start();if(end){at.pods=true;put(AT,at);runShortcut((end-Date.now())/1000)}
 }
 function setupPods(){
   const li=(...k)=>el("li",{},...k),b=t=>el("strong",{textContent:t});
@@ -91,16 +99,53 @@ function setupPods(){
 }
 function adjust(s){end=Math.max(Date.now()+1000,end+s*1000);at.end=end;at.len=Math.max(at.len+s,(end-Date.now())/1000);put(AT,at);paint()}
 function finish(rang,counts=true){
-  const from=openLift;end=0;at.end=0;went=rang;if(counts)advance(at.day,at.lift,at.set??tapped(at.day,at.lift));put(AT,at);stayAwake(false);
+  const from=openLift;end=0;at.end=0;went=rang;const set=at.set??tapped(at.day,at.lift);if(counts)advance(at.day,at.lift,set);else aim(at.day,at.lift,set);put(AT,at);stayAwake(false);
   // Never redraw under your thumbs while you're typing a weight.
   if(typing())drawTimer();else{draw();if(openLift&&openLift!==from&&tab==="workout")show("lift-"+openLift,"nearest")}
   document.querySelectorAll("[data-clock]").forEach(c=>c.textContent=rang?"Go":"");
+  if($("sheet").open&&$("pickset"))openSets();   // It was asking about a rest that's over now
 }
-// Skip within 5 seconds undoes a mistaken tap. Later, it means you're ready for the next set.
-const skip=()=>finish(false,Date.now()-at.from>=5000);
+// For the first 10 seconds the button says Undo and takes back a mistaken tap. After that it's Skip: ready for the next set.
+const fresh=()=>Date.now()-at.from<10000;
+const skip=()=>finish(false,!fresh());
+
+// PICK THE SET. For a tap you didn't mean, a tap you forgot, or a timer that has moved on to the next lift.
+function openSets(){
+  const on=!!end,d=on?at.day:day,l0=on?at.lift:current(d),i0=on?at.set:l0?setAt(d,l0):-1;
+  openSheet(on?"Resting after":"Set you're on",[
+    el("div",{id:"pickset"},plan[d].map(l=>{
+      const n=Math.min(SETS,count(d,l));
+      return el("div",{className:"setrow"},el("span",{className:"grow"},el("b",{textContent:info(l).name}),el("small",{textContent:n>=SETS?"Done":n?n+" of "+SETS+" done":"Not started"})),
+        Array.from({length:SETS},(_,i)=>{const sel=l===l0&&i===i0,b=el("button",{id:"to-"+l+"-"+i,className:sel?"sel":i<n?"did":"",textContent:i+1,ariaLabel:info(l).name+", set "+(i+1)+(i<n?", done":""),onclick:()=>toSet(d,l,i)});b.setAttribute("aria-pressed",sel);return b}));
+    })),
+    on&&at.pods&&el("p",{className:"mute",textContent:"The countdown in your AirPods has already started, so it keeps its time."})
+  ],on?[el("button",{className:"btn",id:"norest",textContent:"Stop, I haven't done this set",onclick:()=>{const l=at.lift;finish(false,false);goTo(d,l)}})]:[]);
+}
+function toSet(d,l,i){
+  if(end&&!(l===at.lift&&i===at.set)){
+    const was=restNow(d,at.lift,at.set);
+    moveReps(d,l,i);aim(d,l,i);delete dayState(d).pick;
+    at.lift=l;at.set=i;
+    // Lifts have different rests. Keep the time already rested and any ±15.
+    const by=restNow(d,l,i)-was;if(!at.pods&&was&&by!==-was)adjust(by);
+  }else if(!end){aim(d,l,i);went=false}
+  put(AT,at);goTo(d,l);
+}
+// Reps tapped during this rest were for the set you did, so they go with it. A set that already has reps keeps them.
+function moveReps(d,l,i){
+  if(!at.rep)return;
+  const get=x=>{const r=repsOf(x,d)||[];return Array.from({length:Math.max(SETS,r.length)},(_,j)=>r[j]??null)},a=get(at.lift),n=a[at.set];
+  a[at.set]=at.rep.was;setReps(at.lift,a,d);at.rep=null;
+  const b=get(l);if(n!=null&&b[i]==null){b[i]=n;setReps(l,b,d);at.rep={was:null}}
+}
+function goTo(d,l){
+  padAt=null;if(d===day&&!editing)openLift=l;
+  if($("sheet").open){onSheetClose=()=>setTimeout(()=>show("lift-"+l));closeSheet()}else draw();
+}
 function paint(){
   const left=Math.max(0,end-Date.now()),t=fmt(Math.ceil(left/1000));
   if($("clock"))$("clock").textContent=t;
+  if($("stop"))$("stop").textContent=fresh()?"Undo":"Skip";
   document.querySelectorAll("[data-clock]").forEach(c=>c.textContent=t);   // Shown on top of open sheets too
   $("timer").style.setProperty("--p",Math.min(1,left/(at.len*1000)));
 }
