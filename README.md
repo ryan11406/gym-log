@@ -7,7 +7,7 @@ A Home Screen web app, hosted on GitHub Pages. It remembers last time's weights,
 - Big jumps between weights (15 lb or more, over 10%) mean building to 12 reps first. At a machine's heaviest setting, reps build to 20. Both are set under ⋯.
 - Rest days are worked out from the saved workouts, never stored: rest after 3 days in a row, or once 5 of the last 6 days had a workout. See `restDue` and `ahead` in `data.js`.
 - Tap a set to give it its own weight. The heaviest set is what trends and next time's suggestion use.
-- Tap the lift's name in the timer to put it on another set or lift, or to stop a rest without counting the set. For the first 10 seconds, Skip says Undo. See `openSets` in `timer.js`.
+- Tap the lift's name in the timer to put it on another set or lift, or to stop a rest without counting the set. With no rest running, picking the next set starts the rest after the set before it. For the first 10 seconds of a rest you started with the button, Skip says Undo. See `openSets` in `timer.js`.
 - The headphones button runs an iPhone Shortcut named "Gym rest" (Wait for the Shortcut Input, then Speak Text), because web apps are paused in the background.
 - After changing any file, raise the number in `sw.js`, or phones keep the old copy. If anything in `3d/` changes, also raise the number in `gym-log-3d-1`, in both `sw.js` and `form3d.js`, and keep `3d/files.json` in step.
 - The 3D bodies come from [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) (MIT, see `3d/LICENSE.txt`). `3d/player.js` is its web player bundled with three.js r188 by esbuild.

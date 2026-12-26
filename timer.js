@@ -26,9 +26,10 @@ function advance(d,l,set){
   if(count(d,l)>=SETS){s.l=undone(d,l)||null;if(openLift===l&&d===day&&!typing())openLift=s.l}
 }
 // After a lift's last set you're changing stations. If the next lift uses different muscles, 45 seconds is plenty.
-function restNow(d,l,set=setAt(d,l)){
-  const full=info(l).rest;if(set!==SETS-1)return full;
-  const nx=undone(d,l);if(!nx)return 0;
+// to: the lift you've picked to do next, when it isn't this one.
+function restNow(d,l,set=setAt(d,l),to){
+  const full=info(l).rest;if(!to&&set!==SETS-1)return full;
+  const nx=to||undone(d,l);if(!nx)return 0;
   const a=muscles(l),b=muscles(nx);return a.length&&b.length&&!a.some(m=>b.includes(m))?Math.min(full,45):full;
 }
 // Says the weight only when it changes between sets.
@@ -51,9 +52,9 @@ function drawTimer(){
   if(!on)box.style.setProperty("--p",0);
   if(box.hidden)return;
   if(on){
-    const set=at.set??count(d,l),nx=undone(d,l);
+    const set=at.set??count(d,l),to=nextLift(),nx=to||undone(d,l);
     $("tin").replaceChildren(el("div",{className:"row"},
-      el("span",{className:"grow"},el("span",{className:"clock",id:"clock"}),el("small",{textContent:set+1<SETS?"Then set "+(set+2)+(atW(l,set+1,d)||" of "+SETS):nx?"Then "+info(nx).name:"Last one"})),
+      el("span",{className:"grow"},el("span",{className:"clock",id:"clock"}),el("small",{textContent:!to&&set+1<SETS?"Then set "+(set+2)+(atW(l,set+1,d)||" of "+SETS):nx?"Then "+info(nx).name:"Last one"})),
       el("button",{className:"btn adj",id:"less",textContent:"−15",ariaLabel:"15 seconds less",onclick:()=>adjust(-15)}),el("button",{className:"btn adj",id:"more",textContent:"+15",ariaLabel:"15 seconds more",onclick:()=>adjust(15)}),
       el("button",{className:"btn",id:"stop",textContent:"Skip",onclick:skip})),
       where(info(l).name+", set "+(set+1)),
@@ -65,15 +66,19 @@ function drawTimer(){
     $("tin").replaceChildren(el("div",{className:"row"},went&&el("span",{className:"clock",textContent:"Go"}),
       where(info(l).name,n>=SETS?"Extra set":"Set "+(n+1)+(atW(l,n,d)||" of "+SETS)),
       r>0&&el("button",{className:"btn pods",id:"pods",ariaLabel:"Rest "+fmt(r)+" with the AirPods timer",onclick:startPods},pic()),
-      el("button",{className:"btn main",id:"rest",textContent:r?"Rest "+fmt(r):"Last set done",onclick:r?start:()=>{at.last={day:d,l,set:n};advance(d,l,n);went=false;put(AT,at);draw()}})));
+      el("button",{className:"btn main",id:"rest",textContent:r?"Rest "+fmt(r):"Last set done",onclick:r?start:()=>{at.last={day:d,l,set:n};Object.assign(at,{day:d,lift:l,set:n});advance(d,l,n);went=false;put(AT,at);draw()}})));
   }
 }
-function start(){
-  const l=current(day);if(!l)return;
-  Object.assign(at,{day,lift:l,set:setAt(day,l),len:restNow(day,l),from:Date.now(),pods:false,rep:null});at.end=end=at.from+at.len*1000;went=false;padAt=null;put(AT,at);
+function start(){const l=current(day);if(l)rest(day,l,setAt(day,l))}
+// Rest after a set. to: {l,i}, the set you picked to do next. Without it, the count decides.
+function rest(d,l,set,to=null){
+  Object.assign(at,{day:d,lift:l,set,to,from:Date.now(),pods:false,rep:null,sure:!!to});
+  at.len=restNow(d,l,set,nextLift());at.end=end=at.from+at.len*1000;went=false;padAt=null;put(AT,at);
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
   stayAwake(true);steady(draw);
 }
+// The lift you picked to do after this rest, if it's a different one.
+const nextLift=()=>at.to&&at.to.l!==at.lift?at.to.l:undefined;
 // AIRPODS TIMER. iPhones pause web apps in the background, so a Shortcut called "Gym rest" does the waiting there and says "Go".
 // Speech follows your music's output. The Clock app's timer can also ring out of the phone's speaker, so it isn't used.
 const PODS="gymlog-pods",SHORTCUT="Gym rest";
@@ -99,14 +104,14 @@ function setupPods(){
 }
 function adjust(s){end=Math.max(Date.now()+1000,end+s*1000);at.end=end;at.len=Math.max(at.len+s,(end-Date.now())/1000);put(AT,at);paint()}
 function finish(rang,counts=true){
-  const from=openLift;end=0;at.end=0;went=rang;const set=at.set??tapped(at.day,at.lift);if(counts)advance(at.day,at.lift,set);else aim(at.day,at.lift,set);put(AT,at);stayAwake(false);
+  const from=openLift;end=0;at.end=0;went=rang;const set=at.set??tapped(at.day,at.lift);if(counts){advance(at.day,at.lift,set);if(at.to&&plan[at.day].includes(at.to.l))aim(at.day,at.to.l,at.to.i)}else aim(at.day,at.lift,set);at.to=null;put(AT,at);stayAwake(false);
   // Never redraw under your thumbs while you're typing a weight.
   if(typing())drawTimer();else{draw();if(openLift&&openLift!==from&&tab==="workout")show("lift-"+openLift,"nearest")}
   document.querySelectorAll("[data-clock]").forEach(c=>c.textContent=rang?"Go":"");
   if($("sheet").open&&$("pickset"))openSets();   // It was asking about a rest that's over now
 }
-// For the first 10 seconds the button says Undo and takes back a mistaken tap. After that it's Skip: ready for the next set.
-const fresh=()=>Date.now()-at.from<10000;
+// For the first 10 seconds the button says Undo and takes back a mistaken tap. After that, or once you've picked a set yourself, it's Skip: ready for the next set.
+const fresh=()=>!at.sure&&Date.now()-at.from<10000;
 const skip=()=>finish(false,!fresh());
 
 // PICK THE SET. For a tap you didn't mean, a tap you forgot, or a timer that has moved on to the next lift.
@@ -123,14 +128,21 @@ function openSets(){
 }
 function toSet(d,l,i){
   if(end&&!(l===at.lift&&i===at.set)){
-    const was=restNow(d,at.lift,at.set);
+    const was=restNow(d,at.lift,at.set,nextLift());
     moveReps(d,l,i);aim(d,l,i);delete dayState(d).pick;
-    at.lift=l;at.set=i;
+    if(!nextLift()||at.to.l===l)at.to=null;
+    at.lift=l;at.set=i;at.sure=true;
     // Lifts have different rests. Keep the time already rested and any ±15.
-    const by=restNow(d,l,i)-was;if(!at.pods&&was&&by!==-was)adjust(by);
-  }else if(!end){aim(d,l,i);went=false}
+    const by=restNow(d,l,i,nextLift())-was;if(!at.pods&&was&&by!==-was)adjust(by);
+  }else if(!end){
+    // You've picked what's next, so rest from the set before it and ask for that one's reps. The first set of the day has nothing before it.
+    const p=i?{l,i:i-1}:lastDone(d,l);aim(d,l,i);went=false;
+    if(p){if(i)aim(d,l,i-1);delete dayState(d).pick;rest(d,p.l,p.i,{l,i})}
+  }
   put(AT,at);goTo(d,l);
 }
+// The last set you did today on another lift.
+const lastDone=(d,l)=>at.day===d&&at.lift&&at.lift!==l&&plan[d].includes(at.lift)&&at.set<SETS&&count(d,at.lift)>at.set?{l:at.lift,i:at.set}:null;
 // Reps tapped during this rest were for the set you did, so they go with it. A set that already has reps keeps them.
 function moveReps(d,l,i){
   if(!at.rep)return;
