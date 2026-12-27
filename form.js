@@ -56,7 +56,7 @@ const FORM={
   cues:["Pull your shoulder blades back and down against the pad.","Lower the weights to the sides of your upper chest.","Press straight up toward the ceiling, not out over your belly."],avoid:"Setting the bench much past 45°, which turns it into a shoulder press.",
   a:{hip:[110,106],shoulder:[72,84],head:[57,74],elbow:[83,94],hand:[82,70],knee:[140,102],ankle:[141,136],toe:[153,139]},b:{elbow:[77,61],hand:[75,37]},w:bell},
  lateral:{works:"Side shoulders",front:true,note:"Standing, no bench needed",v:["Raise out to the sides","Lower slowly"],
-  cues:["Stand tall with a slight bend in your elbows, and keep that bend the whole way.","Lead with your elbows and stop at shoulder height.","Take 2–3 seconds to lower. If you have to swing, go lighter."],avoid:"Shrugging your shoulders up toward your ears."}
+  cues:["Stand tall with a slight bend in your elbows, and keep that bend the whole way.","Raise your arms slightly forward of straight sideways, about 15–30°. Looking straight ahead, you should just see both dumbbells at the top.","Lead with your elbows and stop at shoulder height.","Take 2–3 seconds to lower. If you have to swing, go lighter."],avoid:"Shrugging your shoulders up toward your ears."}
 };
 // Lateral raise, facing you. t runs from arms down (0) to shoulder height (1).
 function facing(t){
