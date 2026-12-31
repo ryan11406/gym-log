@@ -162,27 +162,39 @@ function dueDay(){
 
 /* ---------- Rest days ----------
    Nothing is stored. Rest days are worked out from the days you saved a workout, so working out on one or skipping a workout moves the rest by itself.
-   A day is rest after 3 workout days in a row, or once 5 of the 6 days before it had a workout. Kept to, that's 3 on, 1 off, 2 on, 1 off. */
-const TRAIN=5,IN_A_ROW=3;
+   The schedule is 3 on, 1 off, 2 on, 1 off. A day off that wasn't scheduled uses up the next rest day (2 at most), so you train through it.
+   A full week off starts the schedule fresh. */
+const BLOCKS=[3,2],MAX_OWED=2,FRESH=7;
 const shift=(d,n)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+n);return ymd(x)};
-function restDue(on,d){
-  const was=n=>on.has(shift(d,-n));let row=0,six=0;
-  while(row<IN_A_ROW&&was(row+1))row++;
-  for(let n=1;n<=6;n++)if(was(n))six++;
-  return row>=IN_A_ROW||six>=TRAIN;
-}
 const trained=()=>new Set(Object.values(sessions).map(s=>s.date));
+// done: workouts since the last rest. owed: days off taken early. off: days off in a row.
+// Call once per day, in order. Returns true if the schedule says rest that day.
+function step(s,worked){
+  while(s.owed&&s.done>=BLOCKS[s.b]){s.owed--;s.done=0;s.b^=1}
+  const due=s.done>=BLOCKS[s.b];
+  if(worked){s.done++;s.off=0;return due}
+  s.off++;
+  if(due){s.done=0;s.b^=1}else s.owed=Math.min(MAX_OWED,s.owed+1);
+  if(s.off>=FRESH)s.done=s.b=s.owed=0;
+  return due;
+}
+// Every day from your first workout to yesterday: the scheduled rest days, the unscheduled days off, and where that leaves the schedule.
+function daysOff(){
+  const on=trained(),rest=new Set(),miss=new Set(),s={done:0,b:0,owed:0,off:0};
+  for(let d=[...on].sort()[0];d&&d<today();d=shift(d,1)){const worked=on.has(d),due=step(s,worked);if(!worked)(due?rest:miss).add(d)}
+  return {rest,miss,s};
+}
 // Working out now, but not saved yet: a set counted, reps entered or cardio ticked. Changing a weight ahead of time doesn't count.
 const begun=()=>Object.keys(DAYS).find(d=>Object.values(at.date===today()&&at[d]?.c||{}).some(Boolean)||end&&at.day===d||Object.entries(drafts[id(d)]||{}).some(([k,v])=>k==="c:"?v>0:k.startsWith("r:")&&v.length));
 // Today and the days after it: {d, kind:"w" or "l", or null for rest}. done: saved today. moved: you worked out on a rest day.
 function ahead(n){
-  const on=trained(),out=[];let kind=dueDay();
+  const {s}=daysOff(),out=[];let kind=dueDay();
   for(let i=0;i<n;i++){
-    const d=shift(today(),i),rest=restDue(on,d),mine=i?[]:Object.keys(DAYS).filter(k=>sessions[d+"_"+k]),now=!i&&(mine.length||begun());
+    const d=shift(today(),i),rest=step({...s},false),mine=i?[]:Object.keys(DAYS).filter(k=>sessions[d+"_"+k]),now=!i&&(mine.length||begun());
     if(now||!rest){
       if(mine.length)kind=mine.includes(kind)?kind:mine[0];
-      out.push({d,kind,done:mine.length>0,moved:!!now&&rest});on.add(d);kind=kind==="w"?"l":"w";
-    }else out.push({d,kind:null});
+      out.push({d,kind,done:mine.length>0,moved:!!now&&rest});step(s,true);kind=kind==="w"?"l":"w";
+    }else{out.push({d,kind:null});step(s,false)}
   }
   return out;
 }

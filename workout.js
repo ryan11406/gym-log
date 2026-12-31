@@ -66,9 +66,9 @@ function drawWorkout(){
 // The next 7 days, with rest days. Tap it for the calendar.
 function aheadBox(){
   const a=ahead(14),t=a[0],rest=a.slice(1).find(x=>!x.kind),go=a.slice(1).find(x=>x.kind),when=d=>d===a[1].d?"tomorrow":nice(d,{weekday:"long"});
-  // Yesterday was meant to be a workout and wasn't, in the middle of a run of training.
-  const on=trained(),y=ago(1),missed=!on.has(y)&&!restDue(on,y)&&(on.has(ago(2))||on.has(ago(3)));
-  const say=!t.kind?["Rest day.",DAYS[go.kind].tab+" next, "+when(go.d)]:t.moved?["Rest moved.","Next rest day is "+when(rest.d)]:missed?["Yesterday was your rest.","Next is "+when(rest.d)]:["Next rest day:",when(rest.d)];
+  // Yesterday was meant to be a workout and wasn't, so it takes the place of the next rest day.
+  const was=daysOff(),missed=was.miss.has(ago(1))&&was.s.owed>0;
+  const say=!t.kind?["Rest day.",DAYS[go.kind].tab+" next, "+when(go.d)]:t.moved?["Rest moved.","Next rest day is "+when(rest.d)]:missed?["Yesterday counted as rest.","Next is "+when(rest.d)]:["Next rest day:",when(rest.d)];
   return el("button",{className:"ahead"+(t.kind?"":" off"),id:"ahead",onclick:()=>{tab="history";openDay=calMonth=null;draw();scrollTo(0,0)}},
     el("span",{className:"say"},el("b",{textContent:say[0]})," "+say[1]),
     el("span",{className:"week"},a.slice(0,7).map((x,i)=>el("span",{className:x.done?"done":x.kind?"":"rest"},el("small",{textContent:i?nice(x.d,{weekday:"short"}):"Today"}),el("i",{textContent:x.kind?DAYS[x.kind].tab:"Rest"})))));

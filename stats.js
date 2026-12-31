@@ -109,9 +109,8 @@ function calendar(){
   const now=today().slice(0,7),m=calMonth||now,[y,mo]=m.split("-").map(Number),days=new Date(y,mo,0).getDate();
   let first=0;try{const L=new Intl.Locale(navigator.language);first=((L.getWeekInfo?L.getWeekInfo():L.weekInfo).firstDay)%7}catch(e){}
   const off=new Set(m<now?[]:ahead(63).filter(x=>!x.kind).map(x=>x.d)),next=shift(now+"-01",31).slice(0,7);   // Planned rest days, through the end of next month
-  // Past days with nothing saved, from your first workout on: rest if the plan called for it, otherwise not logged.
-  const on=trained(),start=[...on].sort()[0],miss=new Set();
-  if(start)for(let i=1;i<=days;i++){const d=m+"-"+String(i).padStart(2,"0");if(d>start&&d<today()&&!on.has(d))(restDue(on,d)?off:miss).add(d)}
+  // Past days with nothing saved, from your first workout on: scheduled rest, or not logged.
+  const was=daysOff(),miss=was.miss;was.rest.forEach(d=>off.add(d));
   const lead=(new Date(y,mo-1,1).getDay()-first+7)%7,by={};
   for(const [k,s] of Object.entries(sessions))if(s.date.startsWith(m))(by[s.date]=by[s.date]||[]).push(k);
   const move=n=>{calMonth=ymd(new Date(y,mo-1+n,1)).slice(0,7);steady(draw)};
