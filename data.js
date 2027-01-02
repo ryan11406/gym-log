@@ -9,6 +9,9 @@ const RANGE={lateral:{top:15,low:10,floor:8,retry:20},cablelat:{top:15,low:10,fl
 const BIG={top:12,low:6,floor:5,retry:15,slow:true};
 // At the machine's heaviest setting, reps are the only way up.
 const MAXED={top:20,low:8,floor:5,retry:20,slow:true,max:true};
+// The plates on your gym's machines, read off photos of the stacks. − and + move from plate to plate. Leg extension and hamstring curl are one machine.
+const LEGSTACK=[10,25,40,55,70,85,100,115,135,155,175,195,215];
+const STACK={legext:LEGSTACK,hamcurl:LEGSTACK};
 const DAYS={w:{tab:"Weights",name:"Weights day",cardio:30},l:{tab:"Legs",name:"Leg day",cardio:30}};
 
 /* ---------- Small helpers ---------- */
@@ -42,9 +45,12 @@ addNew();
 // The shorter rests replace any set by hand before them, once. Rests changed after that stay.
 function newRests(){if(plan.added.rests)return;plan.rest={};plan.added.rests=1;savePlan()}
 newRests();
-// Your machines, once: leg extension and hamstring curl go up 20 at a time, leg press and calf press stop at 280. Change them under ⋯.
-function myMachines(){if(plan.added.machines)return;plan.step.legext=plan.step.hamcurl=20;plan.max.legpress=plan.max.calf=280;plan.added.machines=1;savePlan()}
+// Your machines, once: leg press and calf press stop at 280. Change it under ⋯.
+function myMachines(){if(plan.added.machines)return;plan.max.legpress=plan.max.calf=280;plan.added.machines=1;savePlan()}
 myMachines();
+// Leg extension and hamstring curl used to go up 20 at a time. Now they follow STACK, once. A step picked after that stays.
+function myStacks(){if(plan.added.stacks)return;for(const l of ["legext","hamcurl"])if(plan.step[l]===20)delete plan.step[l];plan.added.stacks=1;savePlan()}
+myStacks();
 // Leg day cardio went from 40 to 30 minutes, once. A time set after that stays.
 function legCardio(){if(plan.added.legcardio)return;delete plan.cardio.l;plan.added.legcardio=1;savePlan()}
 legCardio();
@@ -55,16 +61,22 @@ const muscles=l=>MUSCLES[l]||(plan.muscle[l]?[plan.muscle[l]]:[]);
 const cardioFor=d=>plan.cardio[d]||DAYS[d].cardio;
 const counted=o=>/^lb/.test(o.unit);   // Lifts with a weight get reps. Planks and push-ups are one number already.
 const helped=o=>o.unit==="lb help";    // Assisted pull-ups: less is better.
-// How much − and + move the weight. Light dumbbells go up in 2.5s unless you've picked something else.
-const stepFor=(l,w)=>plan.step[l]||(info(l).unit==="lb each"&&w<20?2.5:5);
+// How much − and + move the weight. dir is 1 for up, -1 for down. A step you picked wins, then the machine's plates. Light dumbbells go up in 2.5s.
+function stepFor(l,w,dir=1){
+  const s=plan.step[l]?null:STACK[l];
+  if(s)return round(dir<0?w-(s.filter(p=>p<w).pop()||0):(s.find(p=>p>w)||w+s[s.length-1]-s[s.length-2])-w);
+  return plan.step[l]||(info(l).unit==="lb each"&&(dir<0?w<=20:w<20)?2.5:5);
+}
+// The machine's heaviest setting: yours, or the bottom plate.
+const maxFor=l=>plan.max[l]||STACK[l]?.[STACK[l].length-1];
 
 // The rep range for a lift at a weight, or null for the usual 5 to 8.
 function rangeFor(l,w){
-  if(w!=null&&plan.max[l]&&w>=plan.max[l])return MAXED;
-  const s=plan.step[l];return RANGE[l]||(s>=15&&(!w||s/w>.1)?BIG:null);
+  const m=maxFor(l);if(w!=null&&m&&w>=m)return MAXED;
+  const s=plan.step[l]||(STACK[l]?w?stepFor(l,w):20:0);return RANGE[l]||(s>=15&&(!w||s/w>.1)?BIG:null);
 }
 // + stops at the machine's heaviest setting.
-const plus=(l,w,n)=>{const m=plan.max[l],v=round(Math.max(0,w+n));return n>0&&m&&v>m?Math.max(w,m):v};
+const plus=(l,w,n)=>{const m=maxFor(l),v=round(Math.max(0,w+n));return n>0&&m&&v>m?Math.max(w,m):v};
 
 /* ---------- Past workouts ----------
    A saved lift is {w, reps:[8,8,7]}. 0 is a set you skipped. If the weight changed between sets there is also ws:[50,55,55], and w is the best of them. Older saves have no reps, or full:true for "every set reached 8". */
@@ -110,7 +122,7 @@ const better=(l,a,b)=>helped(info(l))?a<b:a>b;
 // WHAT TO TRY NEXT. Work between 5 and 8 reps, or the lift's own RANGE: all 8s means go up, under 5 on the first set or no progress in 3 visits means ease off.
 function advice(l,p=prev(l)){
   const o=info(l);if(!p||!p.r||!counted(o))return null;
-  const up=stepFor(l,p.w),down=stepFor(l,p.w-.1),harder=helped(o)?Math.max(0,p.w-up):plus(l,p.w,up),easier=helped(o)?p.w+down:p.w-down;
+  const up=stepFor(l,p.w),down=stepFor(l,p.w,-1),harder=helped(o)?Math.max(0,p.w-up):plus(l,p.w,up),easier=helped(o)?p.w+down:p.w-down;
   const g=rangeFor(l,p.w),top=topFor(l,p.w,p.d,true),floor=g?.floor||FLOOR;
   if(!p.ws&&isFull(p.r,top))return harder===p.w?null:{to:harder,up:true,row:"All "+top+"s. Go "+(helped(o)?"down":"up")+" to "+harder,btn:"Go "+(helped(o)?"down":"up")+" to "+harder,why:g?"Expect about "+g.low+" reps at first. Build back to "+g.top+".":"Fewer reps at first is fine. Build back to 8."};
   if(easier<=0)return null;
@@ -227,13 +239,13 @@ function restore(text){
   for(const [l,c] of of("custom"))if(!plan.custom[l]&&Array.isArray(c)&&typeof c[0]==="string")plan.custom[l]=[c[0].slice(0,40),UNITS.includes(c[1])?c[1]:"lb",90];
   for(const [l,m] of of("muscle"))if(!plan.muscle[l]&&MUSCLE_ORDER.includes(m))plan.muscle[l]=m;
   for(const [l,t] of of("note"))if(!plan.note[l]&&typeof t==="string")plan.note[l]=t.slice(0,80);
-  for(const [l,n] of of("step"))if(!plan.step[l]&&STEPS.includes(n))plan.step[l]=n;
+  for(const [l,n] of of("step"))if(!plan.step[l]&&STEPS.includes(n)&&(p.added?.stacks||!STACK[l]))plan.step[l]=n;
   for(const [l,n] of of("max"))if(!plan.max[l]&&n>0&&n<=2000)plan.max[l]=+n;
   if(fresh){
     for(const d in DAYS)if(Array.isArray(p[d]))plan[d]=[...new Set(p[d].filter(l=>ALL[l]||plan.custom[l]))];
     for(const [l,x] of of("rest"))if(x>=15&&x<=600)plan.rest[l]=x;
     for(const [d,x] of of("cardio"))if(DAYS[d]&&x>=5&&x<=180)plan.cardio[d]=x;
-    plan.added={...(p.added?.lateral?{lateral:1}:{}),...(p.added?.rests?{rests:1}:{}),...(p.added?.machines?{machines:1}:{}),...(p.added?.legcardio?{legcardio:1}:{})};addNew();newRests();myMachines();legCardio();
+    plan.added={...(p.added?.lateral?{lateral:1}:{}),...(p.added?.rests?{rests:1}:{}),...(p.added?.machines?{machines:1}:{}),...(p.added?.stacks?{stacks:1}:{}),...(p.added?.legcardio?{legcardio:1}:{})};addNew();newRests();myMachines();myStacks();legCardio();
   }
   savePlan();draw();
   toast(add?"Added "+many(add,"workout")+(kept?". Kept "+kept+" already here":""):"Everything in that backup is already here.",add?()=>{setSessions(was);plan=JSON.parse(wasPlan);savePlan();draw()}:null);
